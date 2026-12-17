@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Poker Club | Code atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10181e;color:#f9edda;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:42px 4vw 70px}small,code,.eyebrow,button,.number{font:14px/1.5 ui-monospace,Consolas,monospace}
+.eyebrow{letter-spacing:2px;color:#f6c779}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,56px);line-height:1.14;margin:9px 0 14px}
+h2{font-size:23px;margin:36px 0 13px}p,small{color:#b4c6cb}strong,b{color:#fff0d2}a{color:#86e3c5;text-underline-offset:4px}
+.summary,.steps{display:grid;gap:12px;grid-template-columns:repeat(3,1fr);margin-top:22px}
+article,.panel{background:#18262e;border:1px solid #334650;border-radius:12px;padding:18px}
+article strong{display:block;font-size:30px}.panel{margin-top:13px}.steps{grid-template-columns:repeat(4,1fr);margin:12px 0}
+.steps article{border-top:3px solid var(--c);padding:14px}.steps code{color:var(--c)}.steps p{font-size:14px;margin-top:6px}
+.stack{height:26px;display:flex;border-radius:5px;overflow:hidden;gap:2px;margin:3px 0 15px}
+.stack div{background:var(--c)}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button,input{background:#1f303a;color:inherit;border-radius:6px;padding:8px 12px;border:1px solid #435763}
+button{cursor:pointer}button:hover,button[aria-pressed=true]{border-color:var(--c,#f6c779);color:var(--c,#f6c779);background:#0f1b22}
+button i{background:var(--c);width:9px;height:9px;display:inline-block;margin-right:7px}
+.row{display:grid;grid-template-columns:185px 1fr 80px 68px;gap:10px;align-items:center;padding:4px 0}
+.bar{height:11px;background:#233944;border-radius:3px}.bar div{height:100%;border-radius:3px;background:var(--c)}
+.number{text-align:right}.search{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin:18px 0}
+input{font:inherit;width:min(100%,430px)}.sheet{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+td,th{padding:10px 8px;border-bottom:1px solid #344952}th{color:#b1c9d2}td:first-child{border-left:3px solid var(--c)}
+td:nth-child(2){white-space:nowrap}tr:hover td{background:#1b313b}td:last-child{color:#c1d3d8}footer{margin-top:20px}
+@media(max-width:780px){.steps,.summary{grid-template-columns:1fr 1fr}.row{grid-template-columns:125px 1fr 50px 54px;gap:5px;font-size:13px}.panel{padding:12px}}
+@media(max-width:510px){.steps,.summary{grid-template-columns:1fr}.row{grid-template-columns:1fr 54px 50px}.bar{display:none}article{padding:12px}}
+</style>
+<main>
+  <div class="eyebrow">♠ PIXEL POKER CLUB / V20 / 15 DEC 2026</div>
+  <h1>Where the game lives</h1>
+  <p>The browser draws the table. The Node.js server owns the deck, decisions and balances. WebSockets keep every seat in sync.</p>
+  <div class="summary" id="summary"></div>
+  <h2>Follow one click: Raise</h2>
+  <div class="steps">
+    <article style="--c:#79d9c0"><code>01 / Browser</code><h3>Send intent →</h3><p><a href="../public/app.mjs">app.mjs:708</a><br>submitAction sends the action, amount and turn ID. It does not award chips.</p></article>
+    <article style="--c:#8fc2ff"><code>02 / WebSocket</code><h3>Route →</h3><p><a href="../server.mjs">server.mjs:229</a><br>onMessage finds the room and acting seat, then checks that the turn is still current.</p></article>
+    <article style="--c:#f6c779"><code>03 / Rules</code><h3>Decide →</h3><p><a href="../lib/table.mjs">table.mjs:139</a><br>act validates and pays the bet. progress chooses the next player, deals a street or settles the hand.</p></article>
+    <article style="--c:#daa4ea"><code>04 / Per seat</code><h3>Redraw ↺</h3><p><a href="../server.mjs">server.mjs:184</a><br>sendState uses viewFor(id) to hide private cards. <a href="../public/app.mjs">app.mjs:569</a> renders each player's view.</p></article>
+  </div>
+  <div class="panel"><b>One poker engine, three modes</b><p>Classic uses <code>PokerTable</code> directly. <code>PartyTable</code> and <code>CareerTable</code> each extend it independently. Both share hand evaluation and pot settlement in <a href="../lib/poker.mjs">poker.mjs</a>. Rooms and sessions live in server memory; profile and appearance preferences live in the browser.</p></div>
+  <h2>What runs in the game?</h2>
+  <div class="panel"><div id="runtime"></div><small>Percent of runtime lines. Bar lengths use the same 0–100% scale. Shared modules count once.</small></div>
+  <h2>All source files</h2>
+  <p>Choose a category or search by file, feature or function. Click a filename to open its local source.</p>
+  <div class="panel">
+    <div id="stack" class="stack"></div>
+    <div class="filters" id="filters"></div>
+    <div class="search"><input type="search" id="query" placeholder="Try: mirror, poker, rain, seat, pots" aria-label="Find a file"><span id="matches" aria-live="polite"></span></div>
+    <div class="sheet"><table><thead><tr><th>Area</th><th>Source file</th><th class="number">Lines</th><th>What to look for</th></tr></thead><tbody id="list"></tbody></table></div>
+  </div>
+  <footer><small>Static snapshot. Physical lines include blanks and comments; not a measure of complexity, load time or performance. Runtime means statically reachable from public\index.html or server.mjs, including linked CSS. Tests include Playwright configuration. Excludes dependencies, reports, documentation, manifests, generated data and art. This map is not counted.</small></footer>
+</main>
+<script>
+const sections = [
+  ['Browser','#79d9c0','public',[
+    ['index.html',59,'Page entry, global controls, canvas and stylesheets'],
+    ['app.mjs',1028,'connect:86 · home:194 · seats:315 · actions:412 · party:481 · room:505 · render:569 · avatar editor:639 · click handler:747 · clock:995'],
+    ['career-ui.mjs',86,'Role picker, match HUD, votes and mirror choice cards'],
+    ['room-layout.mjs',56,'Seat positions, perspective, rail, card and chip anchors'],
+    ['room-scene.mjs',143,'Tavern layers, table transparency and wrist masking'],
+    ['chips.mjs',67,'Balance-to-stack conversion and canvas chip sprites'],
+    ['characters.mjs',144,'Character and seated atlases, portrait and court-card art'],
+    ['pixel.mjs',306,'Custom pixel avatars and skyline drawing'],
+    ['unified-scene.mjs',458,'Current cafe scene: rain, moon, ferry, coffee steam, pets and render loop'],
+    ['city-lights.mjs',283,'Window light patterns and glow'],
+    ['pet-actors.mjs',141,'Pet animation poses and timing'],
+    ['style.css',592,'Global design, controls, forms, dialogs and base styles'],
+    ['room.css',533,'Full-screen room layers, cards, chips, player tags and mobile layout'],
+    ['cafe.css',159,'Home scene, menu, motion controls and responsive framing'],
+    ['party.css',71,'Free skills panel, feedback and shared mode controls'],
+    ['career.css',124,'Career picker, role cards, event and mirror styling']
+  ]],
+  ['Server','#8fc2ff','lib',[
+    ['server.mjs',471,'Node entry · HTTP, sockets, timers:102, sendState:184, messages:229 and mode selection:285'],
+    ['table.mjs',323,'Classic PokerTable · startHand:65, legalActions:120, act:139, progress:181, finish:249, viewFor:303'],
+    ['poker.mjs',130,'Shuffle, rankFive:22, evaluateHand:50, lowHand:77 and distributePots:84'],
+    ['bots.mjs',77,'Practice opponents, skill choices and betting decisions'],
+    ['party-table.mjs',238,'Free skill mode: energy, secret bets, information and payouts'],
+    ['career-table.mjs',454,'Career matches · private choices:53, startHand:101, viewFor:179, events:210, auction:383, settlement:413'],
+    ['career-skills.mjs',223,'Career skill availability:10 and effects:91, including mirror and oracle']
+  ]],
+  ['Shared','#f6c779','public',[
+    ['shared.mjs',96,'Card labels, chip formatting, avatar defaults, names and draw hints'],
+    ['careers.mjs',38,'12 careers, event descriptions, evolution paths and match length'],
+    ['skills.mjs',22,'Free skill names, costs, valid streets and inputs']
+  ]],
+  ['Unit & socket tests','#d6a4e7','tests',[
+    ['career.test.mjs',134,'Mirror privacy, auction, all-in choices, split pots and growth'],
+    ['party.test.mjs',191,'Free skill effects, limits and privacy'],
+    ['poker.test.mjs',204,'Hand ranks, betting rules, pots, blinds and conservation'],
+    ['server.test.mjs',152,'Real sockets, room capacity, authority and reconnection'],
+    ['room-layout.test.mjs',60,'Seat geometry, chip stacks and hand hints'],
+    ['city-ambience.test.mjs',158,'Light, reflection and ambience behavior'],
+    ['pet-animation.test.mjs',84,'Pet pose cycles and masks']
+  ]],
+  ['Browser tests','#b09aec','e2e',[
+    ['playwright.config.mjs',30,'Browser choice, test server, timeout and trace configuration'],
+    ['demo.spec.mjs',125,'Bot hand, friends, reconnect, avatar editing and mobile rotation'],
+    ['career.spec.mjs',53,'Role locking, energy, reconnect and event decisions'],
+    ['party.spec.mjs',64,'Private results, blind calls and free skill controls'],
+    ['room.spec.mjs',284,'Rail, wrist contact, layout collisions and chip rendering'],
+    ['ambience.spec.mjs',354,'Pixel checks for ferry, steam, rain, lights and pets'],
+    ['cafe.spec.mjs',192,'Home scene, mobile entry and reduced motion']
+  ]],
+  ['Art & tools','#ffa889','tools',[
+    ['prepare-unified-scene.ps1',810,'Build cafe textures, masks and scene metadata'],
+    ['prepare-characters.ps1',337,'Prepare the character atlas'],
+    ['prepare-pet-assets.ps1',311,'Prepare pet sprite assets'],
+    ['cut-chroma.ps1',123,'Remove green backgrounds from artwork'],
+    ['prepare-round-table.mjs',78,'Generate the projected table PNG'],
+    ['prepare-seated-cast.mjs',75,'Build seated character images and metadata'],
+    ['capture-room.mjs',147,'Capture real gameplay screenshots and video'],
+    ['capture-scene.mjs',133,'Capture cafe motion previews'],
+    ['inspect-scene.mjs',98,'Inspect scene assets and animation'],
+    ['preview-table.mjs',63,'Render fixed hands at multiple viewport sizes']
+  ]],
+  ['Earlier scenes','#97a6ae','public',[
+    ['cafe-scene.mjs',290,'Earlier cafe renderer, outside the current entry graph'],
+    ['city-ambience.mjs',104,'Earlier ambience module, also referenced by a test']
+  ]],
+  ['Archive','#647a87','art-source/archive',[
+    ['room-layout-v12.mjs',202,'V12 seating layout snapshot'],
+    ['room-scene-v12.mjs',301,'V12 scene snapshot'],
+    ['room-v12.css',287,'V12 room styles']
+  ]]
+];
+const files=sections.flatMap(([area,color,folder,entries],group)=>entries.map(([name,lines,detail])=>{
+  const path=['server.mjs','playwright.config.mjs'].includes(name)?name:folder+'/'+name;
+  return {area,color,path,lines,detail,group};
+}));
+const byId=id=>document.getElementById(id);
+const sum=rows=>rows.reduce((n,f)=>n+f.lines,0);
+const num=n=>n.toLocaleString('en-US');
+const pct=(n,d)=>`${(n*100/d).toFixed(1)}%`;
+const active=files.filter(f=>f.group<3);
+const total=sum(files), live=sum(active);
+const tiles=[[num(total),`lines in ${files.length} source files`],[num(live),`runtime lines in ${active.length} files`],[pct(live,total),'of all source is runtime code']];
+byId('summary').innerHTML=tiles.map(([n,t])=>`<article><strong>${n}</strong><p>${t}</p></article>`).join('');
+const rows=[['Browser JavaScript',f=>f.group===0&&f.path.endsWith('.mjs')],['HTML + CSS',f=>f.group===0&&!f.path.endsWith('.mjs')],['Node server + rules',f=>f.group===1],['Shared modules',f=>f.group===2]];
+byId('runtime').innerHTML=rows.map(([name,test])=>{
+  const l=active.filter(test),n=sum(l),s=pct(n,live);
+  return `<div class="row" style="--c:${l[0].color}">${name}<div class="bar"><div style="width:${s}"></div></div><span class="number">${num(n)}</span><span class="number">${s}</span></div>`;
+}).join('');
+let selected=-1;
+byId('filters').innerHTML='<button data-group="-1">All</button><button data-group="-2">Runtime only</button>';
+sections.forEach(([area,color],i)=>{
+  const n=sum(files.filter(f=>f.group===i)),s=pct(n,total);
+  byId('stack').insertAdjacentHTML('beforeend',`<div style="--c:${color};flex:${n}" title="${area}: ${s}"></div>`);
+  byId('filters').insertAdjacentHTML('beforeend',`<button style="--c:${color}" data-group="${i}"><i></i>${area} · ${s}</button>`);
+});
+function show(){
+  const term=byId('query').value.trim().toLowerCase();
+  const filtered=files.filter(f=>(selected===-1||(selected===-2?f.group<3:f.group===selected))&&
+    `${f.path} ${f.detail} ${f.area}`.toLowerCase().includes(term.replaceAll('\\','/'))).sort((a,b)=>b.lines-a.lines);
+  byId('matches').textContent=`${filtered.length} files · ${num(sum(filtered))} lines · ${pct(sum(filtered),total)} of all source`;
+  byId('list').innerHTML=filtered.map(f=>`<tr style="--c:${f.color}"><td>${f.area}</td><td><a target="_blank" rel="noopener" href="../${f.path}"><code>${f.path.replaceAll('/','\\')}</code></a></td><td class="number">${num(f.lines)}</td><td>${f.detail}</td></tr>`).join('');
+  document.querySelectorAll('[data-group]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.group)===selected));
+}
+byId('filters').onclick=e=>{const b=e.target.closest('button');if(b){selected=Number(b.dataset.group);show()}};
+byId('query').oninput=show;
+show();
+</script>
+</html>

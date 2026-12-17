@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101c2a">
+    <meta name="description" content="西雅图的雨夜，一杯热咖啡，一局慢慢来的牌。捏一个自己的像素角色，和 2–10 位朋友在线同桌。">
+    <title>像素牌友会 · Pixel Poker Club</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
+    <link rel="preload" as="image" href="/assets/v06/scene-base.png">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/cafe.css">
+    <link rel="stylesheet" href="/room.css">
+    <link rel="stylesheet" href="/party.css">
+    <link rel="stylesheet" href="/career.css">
+    <script type="module" src="/app.mjs"></script>
+  </head>
+  <body class="at-home">
+    <canvas id="skyline" aria-hidden="true"></canvas>
+    <div class="ambient-vignette" aria-hidden="true"></div>
+    <div class="cafe-scene" id="cafe-stage" data-status="loading" data-view="cover" aria-hidden="true">
+      <div class="cafe-world">
+        <img src="/assets/v06/scene-base.png" alt="" width="1280" height="720" decoding="async" fetchpriority="high" draggable="false">
+        <canvas id="cafe-atmosphere" data-testid="cafe-atmosphere"></canvas>
+      </div>
+      <div class="cafe-shade"></div>
+      <div class="cafe-loader"><span class="loader-cup">☕</span><span data-loading-label>正在打开雨夜咖啡馆…</span><i></i></div>
+    </div>
+    <div class="app-shell">
+      <header class="site-header">
+        <button class="brand" data-action="home" aria-label="像素牌友会首页">
+          <span class="brand-mark" aria-hidden="true">♠</span>
+          <span class="brand-type">PIXEL<span>POKER CLUB</span></span>
+          <span class="version-tag">DEMO .01</span>
+        </button>
+        <nav class="header-nav" aria-label="主导航">
+          <button class="nav-link active" data-action="home" id="home-nav">俱乐部</button>
+          <button class="nav-link" data-action="edit-avatar" data-testid="wardrobe">捏脸工坊 <span class="tiny-spark">✦</span></button>
+        </nav>
+        <div class="header-right">
+          <span class="connection" id="connection"><i></i><span>正在连接</span></span>
+          <button class="profile-button" data-action="edit-avatar" aria-label="修改角色外观">
+            <canvas id="header-avatar" width="96" height="96" aria-hidden="true"></canvas>
+            <span id="header-name">像素旅人</span>
+            <span class="profile-chevron">⌄</span>
+          </button>
+        </div>
+      </header>
+      <main id="app"><div class="loading-screen">正在点亮天台的灯光…</div></main>
+      <footer class="site-footer">
+        <span><i class="little-star"></i> 为一起玩的人，留一个座位。</span>
+        <span>仅供娱乐 · 虚拟筹码 · 无现金交易</span>
+      </footer>
+    </div>
+    <div id="modal-root"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <noscript>这个网页游戏需要启用 JavaScript。</noscript>
+  </body>
+</html>

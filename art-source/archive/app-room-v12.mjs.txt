@@ -1,0 +1,159 @@
+const ACTION_LABELS = {
+  fold: '弃牌', check: '过牌', call: '跟注', raise: '加注至',
+  allIn: 'ALL IN', smallBlind: '小盲', bigBlind: '大盲',
+};
+const PHASE_LABELS = { lobby: '等待入座', preflop: '翻牌前', flop: '翻牌', turn: '转牌', river: '河牌', showdown: '本手结算' };
+const roomQuery = matchMedia('(max-width: 760px)');
+const roomMode = () => (roomQuery.matches ? 'portrait' : 'wide');
+const placeAt = point => `left:${point.left}%;top:${point.top}%`;
+let roomScene = null;
+
+function cardMarkup(card, extra = '') {
+  if (card === undefined) return `<div class="playing-card placeholder ${extra}"><span>♠</span></div>`;
+  if (card === null) return `<div class="playing-card card-back ${extra}"><span>◆</span></div>`;
+  const info = cardInfo(card);
+  return `<div class="playing-card ${info.red ? 'red' : ''} ${extra}" aria-label="${info.label}${info.suit}"><span class="card-rank">${info.label}<small>${info.suit}</small></span><span class="card-suit">${info.suit}</span><span class="card-corner">${info.label}</span></div>`;
+}
+
+const CHAT_BUBBLE_MS = 7000;
+
+// The newest chat line from a player floats over their seat for a few seconds; tick() hides it afterwards.
+function chatBubbleMarkup(player, layout) {
+  const now = Date.now() + state.clockOffset;
+  const message = state.room.messages.findLast(item => item.playerId === player.id);
+  if (!message?.at || now - message.at > CHAT_BUBBLE_MS) return '';
+  return `<span class="chat-bubble" style="${placeAt(layout.head)}" data-until="${message.at + CHAT_BUBBLE_MS}">${escape(message.text)}</span>`;
+}
+// Each seat is split in two: the player's figure sits behind the table-front layer so the rail
+// hides their lower body, while the nameplate, cards and chips sit above everything on the felt.
+function seatMarkup(relative, player, mode) {
+  // Pre-drawn characters sit in a pose that faces the table centre; custom avatars keep the front view.
+  const seating = player && player.id !== state.playerId && player.avatar.character > 0 && SEAT_POSES[relative];
+  const pose = seating && characterPose(player.avatar.character, seating.pose, seating.mirror);
+  const layout = seatLayout(relative, mode, pose ? { height: POSE_ART_HEIGHT, sink: POSE_SINK } : {});
+  const depth = `--s:${layout.scale}`;
+  if (!player) {
+    return { figure: '', arms: '', seat: `<div class="room-seat vacant side-${layout.side}" data-seat="${relative}" style="${depth}"><span class="empty-chair" style="${placeAt(layout.label)}">＋ 空位</span></div>` };
+  }
+  const table = state.table;
+  const self = player.id === state.playerId;
+  const acting = table.toAct === player.id;
+  const winner = table.phase === 'showdown' && table.result.winners.some(item => item.id === player.id);
+  const status = player.departed ? '已离席'
+    : !player.connected && !player.isBot ? '重连中'
+    : !player.inHand && table.phase !== 'lobby' ? '下手加入'
+    : player.lastAction ? `${ACTION_LABELS[player.lastAction.type] || ''}${player.lastAction.amount ? ` ${formatChips(player.lastAction.amount)}` : ''}` : '';
+  const flags = `${acting ? 'acting' : ''} ${player.folded ? 'folded' : ''} ${winner ? 'winner' : ''} ${player.departed ? 'departed' : ''}`;
+  // Inline negative delays keep idle animations continuous although render() rebuilds the DOM.
+  const breathe = ((performance.now() / 1000 + relative * 0.83) % 3.6).toFixed(2);
+  const shape = pose
+    ? `;--pw:${pose.width};--ph:${pose.height};--ax:${pose.anchor.toFixed(3)};--k:${(POSE_ART_HEIGHT / characterPoseHeight()).toFixed(3)}`
+    : '';
+  const figureMarkup = layer => self ? '' : `<div class="room-figure side-${layout.side} ${pose ? 'is-pose' : ''} ${flags}" data-seat="${relative}" data-side="${layout.side}" ${pose ? `data-pose="${seating.pose}" data-mirror="${seating.mirror ? 1 : 0}"` : ''} data-layer="${layer}" style="${placeAt(layout.figure)};${depth};--d:-${breathe}s${shape};z-index:${Math.round(layout.figure.top * 10)}">`
+    + `<canvas class="avatar-canvas figure-avatar ${pose ? 'is-character' : ''}" width="${pose ? pose.width : 144}" height="${pose ? pose.height : 186}" data-avatar="${encodeURIComponent(JSON.stringify(player.avatar))}" data-seated ${pose ? `data-pose="${seating.pose}" data-mirror="${seating.mirror ? 1 : 0}"` : ''} aria-hidden="true"></canvas></div>`;
+  const figure = figureMarkup('body');
+  // Wide screens add a copy above the table-front layer for the hands resting on the felt (see armsClipPath).
+  const arms = mode === 'wide' && pose ? figureMarkup('arms') : '';
+  const dealer = player.seat === table.dealerSeat && table.handNo;
+  return { figure, arms, seat: `<div class="room-seat side-${layout.side} ${self ? 'hero self' : ''} ${flags}" data-seat="${relative}" data-player-id="${player.id}" data-testid="player-seat" style="${depth}">
+    ${player.reaction ? `<span class="reaction" style="${placeAt(layout.head)}" data-until="${player.reaction.until}">${escape(player.reaction.emoji)}</span>` : ''}
+    ${chatBubbleMarkup(player, layout)}
+    <div class="hole-cards ${self ? 'my-cards' : ''}" ${self ? 'data-testid="my-cards"' : ''} style="${placeAt(layout.cards)}">${player.cards.map(card => cardMarkup(card)).join('')}</div>
+    ${player.bet > 0 && table.phase !== 'showdown' ? `<span class="seat-bet" style="${placeAt(layout.bet)}"><i class="chip-stack" aria-hidden="true"></i>${formatChips(player.bet)}</span>` : ''}
+    ${dealer ? `<span class="dealer-button" style="${placeAt(layout.dealer)}" title="庄家">D</span>` : ''}
+    <div class="seat-plate" style="${placeAt(layout.label)}">
+      <div class="seat-name"><span>${escape(player.name)}${self ? '<small>你</small>' : ''}</span>${player.isBot ? '<small class="bot-tag">AI</small>' : '<i class="player-dot"></i>'}</div>
+      <div class="seat-bankroll"><span class="chip-icon"></span><strong>${formatChips(player.chips)}</strong></div>
+      <span class="seat-status ${player.allIn ? 'all-in-status' : ''}">${acting ? '思考中…' : escape(status)}</span>
+      ${acting ? '<span class="turn-bubble"><span data-turn-seconds>20</span></span>' : ''}
+    </div>
+  </div>` };
+}
+
+function boardMarkup(mode) {
+  const table = state.table;
+  const layout = boardLayout(mode);
+  if (table.phase === 'lobby') {
+    const canStart = table.players.filter(player => player.chips > 0 && player.connected).length >= 2;
+    return `<div class="table-lobby" style="${placeAt(layout.board)}"><span class="felt-spade">♠</span><h2>牌桌已经准备好了</h2><p>邀请朋友，或添加机器人。2 人即可开局。</p>
+      ${state.room.hostId === state.playerId ? `<button class="button primary" data-action="start" data-testid="start-hand" ${canStart ? '' : 'disabled'}>开始发牌 <span>→</span></button>` : '<span class="waiting-label">等房主开始发牌</span>'}
+      <span class="felt-brand">PIXEL POKER CLUB</span></div>`;
+  }
+  const result = table.result;
+  return `<div class="pot-display" style="${placeAt(layout.pot)}"><span>${table.phase === 'showdown' ? '本手底池' : '底池 TOTAL POT'}</span><strong><i class="chip-icon gold"></i>${formatChips(table.pot)}</strong></div>
+    <div class="room-board" style="${placeAt(layout.board)}"><div class="community-cards" data-testid="board">${Array.from({ length: 5 }, (_, index) => cardMarkup(table.board[index])).join('')}</div></div>
+    ${result ? `<div class="result-banner" style="${placeAt(layout.result)}" data-testid="hand-result"><span class="result-star">✦</span><div><strong>${result.winners.map(winner => `${escape(winner.name)} +${formatChips(winner.amount)}`).join(' / ')}</strong><span>${[...new Set(result.winners.map(winner => winner.handName))].map(escape).join(' · ')}${result.pots.length > 1 ? ` · ${result.pots.length} 个底池分别结算` : ''}</span></div></div>`
+      : ''}`;
+}
+
+function dockMarkup() {
+  const table = state.table;
+  const me = table.players.find(player => player.id === state.playerId);
+  const legal = table.legal;
+  if (!legal) {
+    const isHost = state.room.hostId === state.playerId;
+    let message = '等朋友入座，就可以开始了。';
+    if (table.phase === 'showdown') message = state.nextHandAt ? '下一手即将开始，先喝口水。' : '等朋友就绪后继续。';
+    else if (table.phase !== 'lobby') message = !me.inHand ? '你将在下一手加入牌局。' : me.folded ? '这手先休息，看看朋友怎么打。' : me.allIn ? '你已全下，等公共牌揭晓。' : `轮到 ${escape(table.players.find(player => player.id === table.toAct)?.name || '其他玩家')} 行动`;
+    return `<div class="action-dock idle-dock"><div class="dock-idle-icon">${table.phase === 'showdown' ? '✦' : '♠'}</div><div class="dock-message"><strong>${message}</strong><span>${table.myHandName && !me.folded ? `你的当前牌型：${table.myHandName}` : '快捷键：F 弃牌 · C 过牌 / 跟注 · R 加注'}</span></div>
+      ${table.phase === 'showdown' && state.nextHandAt ? '<span class="next-countdown"><b data-next-seconds>10</b>s 后发牌</span>' : ''}
+      ${me.chips === 0 && ['showdown', 'lobby'].includes(table.phase) ? '<button class="button primary" data-action="rebuy">免费补满筹码</button>'
+        : table.phase === 'showdown' && isHost ? '<button class="button secondary compact" data-action="start">立即下一手 →</button>' : ''}
+    </div>`;
+  }
+  state.raiseTo = Math.max(legal.minRaiseTo, Math.min(legal.maxRaiseTo, state.raiseTo || legal.minRaiseTo));
+  const disabled = state.pendingAction || !state.connected ? 'disabled' : '';
+  return `<div class="action-dock active-dock" data-testid="action-dock">
+    <div class="your-turn-label"><span class="live-dot"></span><strong>轮到你了</strong><span>${table.myHandName ? `当前：${table.myHandName}` : '相信自己的判断'}</span><div class="turn-time-track"><i id="turn-time-fill"></i></div></div>
+    <div class="action-buttons">
+      <button class="button fold-button" data-action="poker-fold" data-testid="fold" ${disabled}>弃牌 <kbd>F</kbd></button>
+      <button class="button call-button" data-action="${legal.canCheck ? 'poker-check' : 'poker-call'}" data-testid="check-call" ${disabled}>${legal.canCheck ? '过牌' : `跟注 ${formatChips(legal.callAmount)}`} <kbd>C</kbd></button>
+      <button class="button raise-button" data-action="poker-raise" data-testid="raise" ${!legal.canRaise ? 'disabled' : disabled}>${state.raiseTo === legal.maxRaiseTo ? '全下' : table.currentBet ? '加注至' : '下注'} <span id="raise-button-amount">${formatChips(state.raiseTo)}</span> <kbd>R</kbd></button>
+    </div>
+    <div class="bet-controls ${!legal.canRaise ? 'unavailable' : ''}">
+      <div class="bet-input-row"><label for="raise-number">本轮总额</label><input id="raise-number" type="number" min="${legal.minRaiseTo}" max="${legal.maxRaiseTo}" value="${state.raiseTo}" ${!legal.canRaise ? 'disabled' : ''}><input id="raise-range" aria-label="加注总额" type="range" min="${legal.minRaiseTo}" max="${legal.maxRaiseTo}" value="${state.raiseTo}" ${!legal.canRaise ? 'disabled' : ''}></div>
+      <div class="bet-presets"><button data-preset="min" ${!legal.canRaise ? 'disabled' : ''}>最小</button><button data-preset="half" ${!legal.canRaise ? 'disabled' : ''}>½ 底池</button><button data-preset="pot" ${!legal.canRaise ? 'disabled' : ''}>底池</button><button data-preset="all" ${!legal.canRaise ? 'disabled' : ''}>ALL IN</button></div>
+    </div>
+  </div>`;
+}
+
+function renderRoom() {
+  const table = state.table;
+  const room = state.room;
+  const host = room.hostId === state.playerId;
+  const me = table.players.find(player => player.id === state.playerId);
+  const playerByRelative = Array(10).fill(null);
+  for (const player of table.players) playerByRelative[(player.seat - me.seat + 10) % 10] = player;
+  const mode = roomMode();
+  const seats = playerByRelative.map((player, index) => seatMarkup(index, player, mode));
+  // The stage keeps the art's 16:9 grid; CSS scales it to cover the window and the panels float above it.
+  return `<section class="room-view immersive" data-mode="${mode}">
+    <div class="room-viewport">
+      <div class="table-scene room-stage" data-mode="${mode}" data-turn-id="${escape(table.turnId)}" data-hand="${table.handNo}" data-phase="${table.phase}">
+        <div class="room-figures" aria-hidden="true">${seats.map(seat => seat.figure).join('')}</div>
+        ${mode === 'wide' ? `<div class="room-figures-front" aria-hidden="true" style="clip-path:${armsClipPath()}">${seats.map(seat => seat.arms).join('')}</div>` : ''}
+        <div class="room-overlay">
+          <div class="room-glow" aria-hidden="true" style="--d:-${((performance.now() / 1000) % 7.2).toFixed(2)}s"></div>
+          ${boardMarkup(mode)}
+          <div class="seats-layer">${seats.map(seat => seat.seat).join('')}</div>
+        </div>
+      </div>
+    </div>
+    <div class="room-toolbar">
+      <div class="room-title"><span class="room-backdrop-icon">♠</span><div><span class="eyebrow small">${room.practice ? 'PRACTICE & FRIENDS' : 'FRIENDS ONLY'} · CAFÉ / 02</span><h1>${room.practice ? '雨夜练习桌' : '今晚的好友局'} <span class="room-code" data-testid="room-code">${escape(room.code)}</span></h1>
+        <div class="room-hud"><span>盲注 ${table.smallBlind}/${table.bigBlind}</span><span>第 ${String(table.handNo).padStart(2, '0')} 手</span><span class="table-street">${PHASE_LABELS[table.phase]}${table.phase === 'lobby' ? '' : ` · ${table.board.length}/5`}</span>${host ? '<span class="host-chip">✦ 房主</span>' : ''}</div></div></div>
+      <div class="room-toolbar-actions"><span class="room-count"><i class="live-dot"></i><b data-testid="player-count">${table.players.length}/10</b> 人</span><button class="button secondary compact" data-action="copy-link" data-testid="copy-link">⌁ 邀请朋友</button>${host && table.players.length < 10 ? '<button class="button secondary compact" data-action="add-bot" data-testid="add-bot">＋ 机器人</button><button class="icon-button fill-bots" data-action="fill-bots" data-testid="fill-bots" title="补满到 10 人" aria-label="补满到十人">10</button>' : ''}<button class="icon-button" data-action="toggle-sound" title="${state.sound ? '关闭声音' : '开启声音'}" aria-label="${state.sound ? '关闭声音' : '开启声音'}">${state.sound ? '♪' : '♪̸'}</button><button class="icon-button" data-action="help" title="玩法小抄" aria-label="玩法小抄">?</button><button class="icon-button" data-action="fullscreen" data-testid="fullscreen" title="全屏" aria-label="切换全屏">⛶</button><button class="icon-button" data-action="leave-prompt" title="离开牌桌" aria-label="离开牌桌">↗</button></div>
+    </div>
+    <div class="reconnect-banner" id="reconnect-banner" ${state.connected ? 'hidden' : ''}>正在重新连接，座位和牌局会为你保留。${stopped ? '请刷新页面切换到此窗口。' : ''}</div>
+    ${dockMarkup()}
+    <aside class="room-social ${state.socialOpen ? 'open' : ''}" data-tab="${state.socialTab}" aria-label="聊天与牌局动态">
+      <div class="social-log">
+        <div class="social-tabs" role="tablist">${[['chat', '聊天'], ['log', '动态']].map(([key, text]) => `<button role="tab" data-social-tab="${key}" aria-selected="${state.socialTab === key}">${text}</button>`).join('')}</div>
+        <div class="chat-messages" id="chat-messages">${room.messages.length ? room.messages.slice(-12).map(message => `<div class="chat-message"><strong>${escape(message.name)}</strong><span>${escape(message.text)}</span></div>`).join('') : '<p class="chat-empty">好牌不一定常有，好朋友一直都在。</p>'}</div>
+        <div class="history-list" id="history-list">${table.log.slice(-12).map(entry => `<div class="history-entry ${entry.kind}"><i></i><span>${escape(entry.text)}</span></div>`).join('')}</div>
+      </div>
+      <div class="social-head"><button class="social-toggle" data-action="toggle-social" aria-expanded="${state.socialOpen}">${state.socialOpen ? '收起记录 ▾' : '聊天记录 ▴'}</button><div class="emote-tray" aria-label="快捷表情">${['👏', '😮', '😎', '❤️', '🤔', '☕'].map(emoji => `<button data-emote="${emoji}" aria-label="发送${emoji}" title="发送表情">${emoji}</button>`).join('')}</div></div>
+      <form id="chat-form"><label class="sr-only" for="chat-input">聊天消息</label><input id="chat-input" maxlength="100" placeholder="说点什么… ↵ 会冒在你的名牌上" autocomplete="off" value="${escape(state.chatDraft)}"><button type="submit" aria-label="发送聊天消息">↑</button></form>
+    </aside>
+  </section>`;
+}
