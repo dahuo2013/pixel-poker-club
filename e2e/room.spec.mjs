@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { CHARACTERS, DEFAULT_AVATAR } from '../public/shared.mjs';
+import { CHARACTERS, DEFAULT_AVATAR } from '../public/model.mjs';
 import { FELT_MARGIN } from '../public/room-layout.mjs';
 
 async function fullTable(page, count) {
@@ -7,17 +7,17 @@ async function fullTable(page, count) {
   const players = Array.from({ length: count }, (_, seat) => ({
     id: `p${seat}`, seat, name: CHARACTERS[seat % 8].name,
     avatar: { ...DEFAULT_AVATAR, character: seat === 6 ? 0 : seat % 8 + 1 },
-    chips: 1000, bet: 120, cards: seat ? [null, null] : [12, 11],
+    chips: 1000, bet: 120, totalBet: 120, payments: [], cards: seat ? [null, null] : [12, 11],
     inHand: true, connected: true, isBot: seat !== 0, lastAction: { type: 'call', amount: 120 },
   }));
   let publish;
   await page.routeWebSocket('**/*', socket => {
-    publish = (pot = 1200, result = null) => {
+    publish = (pot = 1200, result = null, handNo = 1) => {
       socket.send(JSON.stringify({
         type: 'state', serverTime: Date.now(), playerId: 'p0', actionDeadline: Date.now() + 20000,
         room: { hostId: 'p0', code: 'TAVERN', actionMs: 20000, messages: [] },
         table: {
-          players, phase: result ? 'showdown' : 'river', result, handNo: 1, turnId: 1, dealerSeat: 1, toAct: 'p0',
+          players, phase: result ? 'showdown' : 'river', result, handNo, turnId: 1, dealerSeat: 1, toAct: 'p0',
           board: [13, 23, 30, 44, 51], pot, currentBet: 120, smallBlind: 10, bigBlind: 20, log: [],
           legal: result ? null : { canCheck: true, canRaise: true, minRaiseTo: 140, maxRaiseTo: 1120 },
         },
@@ -33,6 +33,70 @@ async function fullTable(page, count) {
   await page.evaluate(() => document.fonts.ready);
   return { players, publish };
 }
+
+test('new payments fade without replaying on updates; totals survive settlement', async ({ page }) => {
+  const { players, publish } = await fullTable(page, 2);
+  const seat = page.locator('.room-seat[data-seat="1"]');
+  const pop = seat.locator('.payment-pop');
+  await expect(page.locator('.hero-lines .hand-total')).toHaveText('投入 120');
+  Object.assign(players[1], { bet: 20, totalBet: 140, payments: [{ amount: 20, at: Date.now() }] });
+  publish(260);
+  await expect(seat.locator('.hand-total')).toHaveText('投入 140');
+  await expect(pop).toHaveText('−20');
+  await expect(pop).toBeVisible();
+  await expect(pop).toHaveCSS('font-weight', '900');
+  await expect(pop).toBeHidden();
+  publish(260, { reason: 'fold', winners: [{ id: 'p1', name: '玩家', amount: 260, cards: [], handName: '其他玩家弃牌' }], pots: [{}] });
+  await expect(page.getByTestId('hand-result')).toBeVisible();
+  await expect(seat.locator('.hand-total')).toHaveText('投入 140');
+  await expect(pop).toHaveCount(0);
+  await expect(page.locator('.winning-card')).toHaveCount(0);
+  await expect(seat.locator('.seat-tag')).toBeVisible();
+  await expect(page.locator('.seat-props .card-back')).toHaveCount(2);
+});
+
+test('showdown highlights the winning five and lets each tied hand be viewed separately', async ({ page }) => {
+  const { players, publish } = await fullTable(page, 2);
+  players[1].cards = [25, 24];
+  const winners = players.map(p => ({
+    id: p.id, name: p.name, amount: 120, handName: '一对', cards: [...p.cards, 23, 44, 51],
+  }));
+  publish(240, { reason: 'showdown', winners, pots: [{}] });
+  const board = page.getByTestId('board');
+  await expect(board.locator('.winning-card')).toHaveCount(3);
+  await expect(board.locator('[aria-label="A♠"]')).toHaveClass(/winning-card/);
+  await expect(board.locator('[aria-label="2♦"]')).not.toHaveClass(/winning-card/);
+  const focus = page.locator('[data-action="focus-hand"]');
+  await focus.click();
+  await expect(page.locator('.winning-card')).toHaveCount(5);
+  await expect(page.locator('.my-cards .winning-card')).toHaveCount(2);
+  await focus.click();
+  await expect(page.locator('.seat-props .winning-card')).toHaveCount(2);
+  await expect(page.locator('.my-cards .winning-card')).toHaveCount(0);
+  publish(30, null, 2);
+  await expect(page.locator('.winning-card')).toHaveCount(0);
+});
+
+test('the room reuses the café’s animated lights and moving ferry across renders', async ({ page }) => {
+  const { publish } = await fullTable(page, 5);
+  const window = page.locator('.room-background canvas');
+  await expect(window).toHaveAttribute('data-ferry-x', /\d+/);
+  const bottomEdge = await window.evaluate(canvas =>
+    canvas.getContext('2d').getImageData(0, canvas.height - 1, canvas.width, 1).data
+      .every((value, i) => i % 4 !== 3 || value === 255));
+  expect(bottomEdge).toBe(true);
+  const x = Number(await window.getAttribute('data-ferry-x'));
+  const lights = () => window.evaluate(async canvas => {
+    const blobs = await (await fetch('/assets/v06/city-lights.json')).json();
+    const ctx = canvas.getContext('2d');
+    return blobs.filter(blob => blob.k === 'w').map(({p}) => ctx.getImageData(p[0] - 300, p[1], 1, 1).data[0]);
+  });
+  const first = await lights();
+  publish(1400);
+  await expect.poll(async () => Number(await window.getAttribute('data-ferry-x'))).toBeGreaterThan(x + 5);
+  expect(await lights()).not.toEqual(first);
+  await expect(page.locator('#cafe-stage')).toHaveAttribute('data-motion', 'hidden');
+});
 
 test('balances and the pot render independently, even with a live bet and at zero', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const executablePath = existsSync(edge) ? edge : existsSync(chrome) ? chrome : undefined;
+const venv = process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python';
 
 export default defineConfig({
   testDir: './e2e',
@@ -21,7 +22,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'node server.mjs',
+    command: `${existsSync(venv) ? venv : 'python'} -m backend`,
     url: 'http://127.0.0.1:4319/health',
     reuseExistingServer: false,
     timeout: 15_000,

@@ -137,6 +137,8 @@ export class UnifiedScene {
       || this.config.source !== 'single-complete-painting') {
       throw new Error('The unified scene dimensions or source are invalid.');
     }
+    // Keep the ship above the seat labels on the table's tighter crop.
+    this.roomFerry = { ...this.config.ferry, verticalOffset: 0 };
     this.actors = await Promise.all(this.config.actors.map(async definition => {
       const image = await loadImage(definition.image);
       const { width, height } = definition.region;
@@ -220,6 +222,12 @@ export class UnifiedScene {
     this.sync();
   }
 
+  setRoomCanvas(canvas) {
+    if ((this.roomContext?.canvas ?? null) === canvas) return;
+    this.roomContext = canvas?.getContext('2d');
+    this.sync();
+  }
+
   setContain(value) {
     if (this.contain === value) return;
     this.contain = value;
@@ -246,8 +254,8 @@ export class UnifiedScene {
   sync() {
     cancelAnimationFrame(this.raf);
     this.raf = null;
-    const visible = this.active && !document.hidden;
-    this.root.dataset.motion = !visible ? 'hidden' : this.paused ? 'paused' : 'playing';
+    const visible = !document.hidden && (this.active || this.roomContext);
+    this.root.dataset.motion = !this.active || document.hidden ? 'hidden' : this.paused ? 'paused' : 'playing';
     this.onChange();
     if (!this.ready || !visible) return;
     if (this.paused) { this.draw(); return; }
@@ -267,7 +275,18 @@ export class UnifiedScene {
   }
 
   draw() {
-    if (!this.ready || !this.geometry) return;
+    if (!this.ready) return;
+    if (this.roomContext) {
+      // The table looks straight out of the café windows, without the foreground actors.
+      const ctx = this.roomContext;
+      ctx.setTransform(1, 0, 0, 1, -300, 0);
+      ctx.drawImage(this.base, 0, 0);
+      this.drawExterior(ctx);
+      this.drawLightHalo(ctx);
+      ctx.canvas.dataset.ferryX = this.ferryPose.x;
+      return;
+    }
+    if (!this.geometry) return;
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -304,7 +323,10 @@ export class UnifiedScene {
     outside.globalAlpha = 1;
     this.drawMoonlight(outside, time);
     this.drawCityLights(outside, time);
-    const pose = sampleUnifiedFerry(time, this.config.ferry, this.ferryPose);
+    // Start the room view with the boat inside the central pane, including when paused.
+    const pose = this.roomContext
+      ? sampleUnifiedFerry(time + 54, this.roomFerry, this.ferryPose)
+      : sampleUnifiedFerry(time, this.config.ferry, this.ferryPose);
     outside.drawImage(this.ferry, pose.x, pose.y);
     outside.fillStyle = '#7e9ab4';
     for (const rain of this.rain) {

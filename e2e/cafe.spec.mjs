@@ -1,4 +1,21 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { get } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
+
+test('the shared background arrives intact when a client reads slowly', async ({ baseURL }) => {
+  const path = '/assets/v06/scene-base.png';
+  const original = await readFile(new URL(`../public${path}`, import.meta.url));
+  const response = await new Promise((resolve, reject) => {
+    get(new URL(path, baseURL), resolve).on('error', reject);
+  });
+  expect(response.statusCode).toBe(200);
+  // Leave chunks queued in the server's socket before consuming the response.
+  await delay(250);
+  const chunks = [];
+  for await (const chunk of response) chunks.push(chunk);
+  expect(Buffer.concat(chunks).equals(original)).toBe(true);
+});
 
 async function waitForCafe(page) {
   await expect(page.locator('#cafe-stage')).toHaveAttribute('data-status', 'ready');
@@ -148,11 +165,12 @@ test('the opening paints one complete master and loads no legacy visual textures
     .map(entry => new URL(entry.name).pathname).filter(name => name.startsWith('/assets/')));
   expect(assets.length).toBeGreaterThan(6);
   expect(assets.every(name => name.startsWith('/assets/v06/') || name.startsWith('/assets/characters/'))).toBe(true);
-  const painted = await page.evaluate(() => {
-    const ctx = document.querySelector('#cafe-atmosphere').getContext('2d');
-    return ctx.getImageData(20, 200, 1, 1).data[3];
+  const complete = await page.locator('#cafe-atmosphere').evaluate(canvas => {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) return false;
+    return true;
   });
-  expect(painted).toBe(255);
+  expect(complete).toBe(true);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: testInfo.outputPath('14-unified-master-render.png'), fullPage: true });
 });

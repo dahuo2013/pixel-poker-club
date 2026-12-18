@@ -2,13 +2,10 @@ import { chromium } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { createApp } from '../server.mjs';
-import { CHARACTERS, DEFAULT_AVATAR } from '../public/shared.mjs';
+import { CHARACTERS, DEFAULT_AVATAR } from '../public/model.mjs';
 
 const output = new URL('../art-previews/v18-wrist-stacks/', import.meta.url);
 await mkdir(output, { recursive: true });
-const app = createApp();
-const { port } = await app.listen(0, '127.0.0.1');
 const executablePath = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -43,7 +40,7 @@ try {
     };
     socket.onMessage(() => publish(5));
   });
-  await page.goto(`http://127.0.0.1:${port}`);
+  await page.goto(process.argv[2] || 'http://localhost:3100/');
   for (const [width, height, count] of [[1280,720,5],[1440,900,5],[1280,720,10],[844,390,5],[844,390,10]]) {
     await page.setViewportSize({ width, height });
     await page.waitForSelector('.room-stage');
@@ -59,5 +56,4 @@ try {
   await page.screenshot({ path: fileURLToPath(new URL('showdown-667.png', output)) });
 } finally {
   await browser.close();
-  await app.close();
 }

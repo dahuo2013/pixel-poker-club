@@ -1,15 +1,12 @@
-import { COLORS } from './shared.mjs';
+import { COLORS } from './model.mjs';
 
 // Keep decoded assets across websocket renders. The table's alpha is the only occlusion mask.
 export class RoomScene {
-  constructor() {
-    this.media = matchMedia('(prefers-reduced-motion: reduce)');
-    this.background = new Image();
-    this.background.alt = '';
-    this.background.draggable = false;
-    this.background.src = '/assets/room/tavern.png';
-    this.media.addEventListener('change', () => this.sync());
-    document.addEventListener('visibilitychange', () => this.sync());
+  constructor(scene) {
+    this.scene = scene;
+    this.background = document.createElement('canvas');
+    this.background.width = 944;
+    this.background.height = 500;
   }
 
   loadTable() {
@@ -18,7 +15,7 @@ export class RoomScene {
     table.draggable = false;
     table.src = '/assets/room/low-table.png';
     this.status = 'loading';
-    Promise.all([this.background.decode(), table.decode()]).then(() => {
+    table.decode().then(() => {
       if (this.table !== table) return;
       this.status = 'ready';
       this.sync();
@@ -30,9 +27,8 @@ export class RoomScene {
     });
   }
 
-  mount(host, paused) {
+  mount(host) {
     this.host = host;
-    this.paused = paused;
     if (!this.table) this.loadTable();
     host.querySelector('.room-background').prepend(this.background);
     host.querySelector('.room-table').prepend(this.table);
@@ -41,7 +37,8 @@ export class RoomScene {
   }
 
   setActive(active) {
-    this.active = active;
+    this.active = active && Boolean(this.host);
+    this.scene.setRoomCanvas(this.active ? this.background : null);
     this.sync();
     if (!active && !this.host?.isConnected) {
       this.background.remove();
@@ -52,9 +49,9 @@ export class RoomScene {
 
   sync() {
     if (!this.host) return;
-    this.host.dataset.roomStatus = this.status;
+    this.host.dataset.roomStatus = this.status === 'ready' ? this.scene.root.dataset.status : this.status;
     this.host.dataset.roomMotion = !this.active || document.hidden ? 'hidden'
-      : (this.paused ?? this.media.matches) ? 'paused' : 'playing';
+      : this.scene.paused ? 'paused' : 'playing';
   }
 }
 

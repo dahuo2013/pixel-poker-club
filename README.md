@@ -2,20 +2,27 @@
 
 一个可在浏览器试玩的像素德州扑克 Demo。支持 2–10 人好友房、机器人练习、模块化捏脸、聊天表情和断线重连。仅使用虚拟筹码。
 
-**协作入口：** [交互式代码地图](art-previews/code-map.html) · [开发导览](开发导览.md) · [职业局预览](art-previews/v20-careers/roster.png)
+**协作入口：** [代码导图 · Code map](#code-map) · [开发导览](开发导览.md) · [职业局预览](art-previews/v20-careers/roster.png)
 
-代码地图是离线 HTML，GitHub 文件页只显示源代码。克隆仓库或解压完整项目后，用浏览器打开 `art-previews\code-map.html`，可按功能搜索并跳到对应源文件。地图中的行数是 v20 快照。
+**交互版 · Interactive map：** [中文](art-previews/code-map.html#zh) · [English](art-previews/code-map.html#en)
+
+请用浏览器打开本地 `art-previews\code-map.html`，可切换语言、追踪操作和搜索源码。GitHub 文件页只显示 HTML 源码。
+
+Open `art-previews\code-map.html` locally in a browser to switch languages, trace actions and search the source. No server is needed.
 
 ## 开始玩
 
-需要 Node.js 22 或更新版本。在项目根目录打开终端，运行：
+游戏服务只需要 Python 3.12 和 `aiohttp`，无需 Node.js。Windows 下在项目根目录打开 PowerShell，运行：
 
 ```powershell
-npm ci
-npm start
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m backend
 ```
 
-打开 **http://localhost:3100**。首次安装后，以后只需要 `npm start`。
+打开 **http://localhost:3100**。首次安装后，只需运行最后一行。默认监听所有网卡；仅在本机玩时，可在启动前设置 `$env:HOST = "127.0.0.1"`。
+
+`backend` 是独立的 Python 后端，负责发牌、结算、房间、计时和 WebSocket。机器人的打牌决策在 `backend\bots.py` 的 `choose_bot_action()`。`public` 是浏览器界面，`shared\catalog.json` 是双端读取的公开数据，不包含服务端代码。
 
 - **一个人体验**：点「单人练习」，自动加入 4 位机器人。手机只支持横屏玩牌，竖屏点练习会等到横屏才开局。
 - **坐满十人**：房主点击「10」，空座会补成机器人；本手中途入座的玩家下一手参与。
@@ -32,9 +39,9 @@ npm start
 - **快速体验**：练习开场默认满灵感。选幻术师，跟到翻牌，首次轮到你时点职业牌，使用「镜中双生」。先选要锁住的底牌，再秘密保留两张候选之一。练习下拉框还能指定黑市拍卖、双城河流等首手事件。
 - **正式对局**：好友局或练习的「正式节奏」从 2 灵感开始。每参与两手回 1，最多 4。每手一招，绝活花 2，隔一手再用；大招花 4，每场一次。第 4 手后选择进化，第 8 手后选加成，12 手后按剩余筹码减去累计买入排名。
 - **酒馆事件**：每手骚动 +1；全下、河牌反加、三人以上摊牌额外 +1，单手最多 +2。满 4 后投票，连续两手不会重复触发。奖励从全场共享的有限酒馆金中支付。
-- **看牌**：甲桌在绿绒布中央，双牌面的乙桌在吊灯下。职业牌可打开招式和事件说明，选项按钮直接执行。绿色文字为私人信息，聊天的「动态」保留公共记录。
+- **看牌**：甲桌在绿绒布中央，双牌面的乙桌在上方，结算时随赢家一起展示。职业牌可打开招式和事件说明，选项按钮直接执行。绿色文字为私人信息，聊天的「动态」保留公共记录。
 
-职业说明在 `public\careers.mjs`，选职与牌桌在 `public\career-ui.mjs`，规则与选择由 `lib\career-table.mjs` 和 `lib\career-skills.mjs` 管理。`art-previews\v20-careers` 中有实际界面截图。
+职业说明在 `shared\catalog.json`，选职与牌桌在 `public\career-ui.mjs`，规则与选择由 `backend\career.py` 和 `backend\career_skills.py` 管理。`art-previews\v20-careers` 中有实际界面截图。
 
 ### 自由技能 · v19
 
@@ -61,9 +68,11 @@ npm start
 
 首页第一幕是「西雅图雨夜咖啡馆」。当前 v08 保留 v07 的明亮城市灯光（窗灯比原画平均亮约 30%，带暖色像素光晕），闪烁节奏回到每扇窗约每秒一次可见变化（稳定微闪、慢速跳闪或短暂熄灭），11 盏塔顶红色航空警示灯各自按节奏闪烁。轮船速度减半，约 2 分钟（119 秒）从左侧玻璃外横穿三块玻璃后再循环。呼吸只抬起动物自身像素，窗框、阳台栏杆、立柱、窗台和花箱都会正确遮挡轮船与倒影。右下角可以暂停或进入「沉浸欣赏」，按 `Esc` 返回菜单；若按钮显示「播放动效」，点击即可开启。若刷新后恢复到原牌局，先离桌回首页。
 
-第二幕是「雨夜后厅」。v17 取消荷官立绘，把玩家和圆桌下移，露出后面的酒架和咖啡机。`D` 仍表示当前庄家。点「聊天 · 动态」展开聊天，点「调额」展开加注滑杆、手动金额和预设。手机转回竖屏会显示旋转提示；联机牌局继续计时，转回横屏可继续操作。
+第二幕是「西雅图夜湾」。牌桌后方复用首页的窗灯、雨滴、月光和航行的邮轮，沿用首页的暂停设置。`D` 表示当前庄家。点「聊天 · 动态」展开聊天，点「调额」展开加注滑杆、手动金额和预设。手机转回竖屏会显示旋转提示；联机牌局继续计时，转回横屏可继续操作。
 
-点玩家、手牌、筹码或底池可放大查看，再点放大框或按 `Esc` 收起。对手未公开的牌仍只显示牌背。玩家的筹码堆表示剩余筹码，金色数字表示本轮投入。中间的筹码堆表示底池；筹码堆按金额分档增减，精确金额以数字为准。
+点玩家、手牌、筹码或底池可放大查看，再点放大框或按 `Esc` 收起。筹码堆表示余额，桌面金色数字表示本轮下注，名牌和左下角的「投入」表示本手累计入池额。每次扣款时，实际扣除的金额会加粗浮现并淡出。结算时退回未跟注部分，下一手重新累计。
+
+摊牌时组成赢家牌型的五张牌会亮起金边。多人分池或一人赢得多组牌型时，点「逐手看」可依次查看每一组。其他玩家都弃牌时不亮底牌。
 
 <details>
 <summary>旧版牌桌设计记录（v10–v13）</summary>
@@ -75,15 +84,73 @@ npm start
 当前 v13：牌桌按效果图统一了风格——粗描边、高饱和的「大像素」画风，一间藏在咖啡馆后面的砖墙小屋，吊灯光柱照在大号绿色牌桌上。坐在对面的是荷官（远端中间的座位空着时她站在那里），8 位常客坐在红色皮椅上朝向桌心；空座显示空椅子，少人时玩家会分散坐开。每人头顶浮着 `[名字] $筹码 [动作]` 标签，弃牌红、跟注蓝、加注橙、全下黄。桌面上有像素筹码堆和底池，你的底牌是大号像素扑克牌（J/Q/K 有原创人像）。左下角显示你的筹码和当前牌型（含同花/顺子听牌提示），右下角是红色弃牌、蓝色跟注、绿色加注（带滑杆）和黄色全下按钮，快捷键 `F`/`C`/`R`/`A`。界面文字统一使用开源像素字体 Fusion Pixel；首页菜单和捏脸工坊也换成了同一套字体、面板和按钮。
 </details>
 
-同一台电脑模拟两位真人时，使用**两个不同的浏览器、独立浏览器配置，或一个普通窗口加一个无痕窗口**。同一个浏览器配置的多个普通标签页共享身份，后打开的连接会接管该座位。
+### 同一台电脑测试好友房
 
-同一局域网的朋友需要用服务器启动时输出的 `LAN` 地址，例如 `http://你的局域网IP:3100`，不能使用你电脑的 `localhost`。邀请链接使用当前访问地址生成。跨互联网访问需要另行部署；Demo 不会自动修改防火墙或路由。
+在 Chrome 创建好友房，点「邀请朋友 → 在新标签页加入」，或将邀请链接粘贴到新的普通标签页。也可以在新窗口打开同一个游戏地址，输入房间码。两个标签页分别入座，人数显示 `2/10` 后房主即可发牌。无需无痕窗口。刷新原标签页会回到原座位；关闭前请先离桌。
+
+### 局域网邀请
+
+房主和好友要连接**同一台服务器、同一端口**。`localhost` 和 `127.0.0.1` 指各自的设备，不能直接发给好友。房间码只在创建它的服务进程中有效。
+
+在可信的家庭网络中，用 PowerShell 在项目根目录启动局域网服务。以下命令会监听所有 IPv4 网卡；已有本机服务占用端口时，请选一个空闲端口。重启会清空内存中的房间。
+
+```powershell
+$env:HOST = "0.0.0.0"
+$env:PORT = "3100"
+.\.venv\Scripts\python.exe -m backend
+```
+
+1. 用启动时显示的 `LAN` 地址打开游戏并创建好友房。也可以从 `localhost` 打开；检测到多个局域网地址时，请选择与好友同一网络的地址。
+2. 点「邀请朋友」，把链接发给好友。浏览器不允许自动复制时，点选链接手动复制。也可以让好友先打开同一 `LAN` 地址，再输入六位房间码。职业局须在锁座前邀请。
+3. 如果好友连首页也打不开，检查是否处于同一网络、路由器是否启用了客户端隔离，以及防火墙是否允许可信网络中的游戏连接。跨互联网邀请需另行部署到双方均可访问的服务器。本程序不会修改防火墙或路由。
+
+<a id="code-map"></a>
+## 代码导图 · Code map
+
+```mermaid
+flowchart TD
+  subgraph UI["浏览器 · Browser / public"]
+    App["界面入口 · app.mjs"]
+    Views["牌桌与场景 · Table and scenery<br/>room-ui.mjs · unified-scene.mjs"]
+    Client["连接与状态 · Connection and state<br/>client.mjs · client-state.mjs"]
+    App --> Views
+    App <--> Client
+  end
+  subgraph Python["Python 服务端 · Backend"]
+    Server["HTTP / WebSocket<br/>server.py"]
+    Rooms["房间与计时 · Rooms and timers<br/>rooms.py"]
+    Bots["机器人决策 · Bot decisions<br/>bots.py"]
+    Table["牌局状态机 · PokerTable<br/>table.py"]
+    Poker["牌型与分池 · Hands and pots<br/>poker.py"]
+    Modes["自由技能与职业 · Party and career<br/>party.py · career.py"]
+    Server <--> Rooms
+    Rooms -->|调度 / Schedule| Bots
+    Bots -->|决策 / Decision| Rooms
+    Rooms -->|act| Table
+    Table -->|view_for| Rooms
+    Modes -->|继承 / Extend| Table
+    Table --> Poker
+  end
+  Client -->|操作 / Action| Server
+  Server -->|可见状态 / Seat view| Client
+  Data["共享定义 · Shared definitions<br/>shared/catalog.json"] -->|model.mjs| App
+  Data -->|catalog.py| Modes
+```
 
 ## 开发命令
 
 ```powershell
-npm run dev       # 服务器源文件修改后自动重启；重启会清空内存牌局
-npm test          # 规则、随机牌局和真实 WebSocket 联机测试
+.\.venv\Scripts\python.exe -m unittest discover -s tests  # 牌局、机器人和真实 WebSocket 测试
+```
+
+只有开发工具、前端测试和素材脚本使用 Node.js 22+。需要自动重启时额外安装 `requirements-dev.txt`，重启会清空内存牌局。
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+npm ci
+npm run dev       # 监视 Python 文件变更
+npm test          # 后端与前端单元测试
 npm run test:e2e  # 使用真实浏览器测试玩家流程
 ```
 
@@ -93,13 +160,13 @@ Windows 下用 `.\tools\prepare-unified-scene.ps1` 从完整原画重新生成�
 
 修改 `public\room-layout.mjs` 的 `TABLE` 后运行 `node tools\prepare-round-table.mjs` 生成圆桌。`node tools\prepare-seated-cast.mjs` 从 `art-source\v16-close-table` 生成入座图集。`node tools\preview-table.mjs` 用固定牌面导出构图对照图；`node tools\capture-room.mjs` 连接已运行的服务，导出实机预览到 `art-previews\v17-low-table`。
 
-角色、荷官、空椅和扑克人像的原画都在 `art-source\v13-mockup-style`（纯色或透明背景，每张图并排画若干姿势）。修改后运行 `.\tools\prepare-characters.ps1`：按空隙自动切分姿势、抠掉背景、取众数色缩小，输出 `public\assets\characters\characters.png`（约 1760×491：正面姿势 + 荷官、四分之三侧身 + 空椅、J/Q/K）和坐标文件 `characters.json`；放大检查图在 `art-previews\v13-mockup-style\character-atlas-x2.png`。网页加载后还会把每个角色按座位大小再「像素化」一次，所以远近座位的像素颗粒一样粗。新增角色时，在脚本的 `$characters` 列表和 `public\shared.mjs` 的 `CHARACTERS` 中按相同顺序各加一项。
+角色、荷官、空椅和扑克人像的原画都在 `art-source\v13-mockup-style`（纯色或透明背景，每张图并排画若干姿势）。修改后运行 `.\tools\prepare-characters.ps1`：按空隙自动切分姿势、抠掉背景、取众数色缩小，输出 `public\assets\characters\characters.png`（约 1760×491：正面姿势 + 荷官、四分之三侧身 + 空椅、J/Q/K）和坐标文件 `characters.json`；放大检查图在 `art-previews\v13-mockup-style\character-atlas-x2.png`。网页加载后还会把每个角色按座位大小再「像素化」一次，所以远近座位的像素颗粒一样粗。新增角色时，在脚本的 `$characters` 列表和 `public\model.mjs` 的 `CHARACTERS` 中按相同顺序各加一项，并同步更新 `shared\catalog.json` 的 `AVATAR_LIMITS.character`。
 
 更换端口：
 
 ```powershell
 $env:PORT = "3200"
-npm start
+.\.venv\Scripts\python.exe -m backend
 ```
 
 ## 图片、视频与动图素材位置
@@ -110,7 +177,7 @@ npm start
 |---|---|
 | `art-source` | `v04-unified` 保存完整原画、全景动作版本和 `07-pets-removed.png` 无宠物底图；`v09-room` 保存牌桌原画；`v13-mockup-style` 保存当前牌桌原画、8 位常客的两姿势图、荷官与空椅、J/Q/K 人像和参考效果图（`v11`/`v12` 为上一版画风，保留对照）（上一版角色移到 `archive\v10-characters-retired`）；`concepts` 保存最早三张设计图，其他旧源图保留对照 |
 | `public\assets\v06` | 当前底图、带动物遮罩的动作区、原画船与热气、月光区域、含栏杆的玻璃遮罩、整窗灯光与红色信号灯数据及场景坐标 |
-| `public\assets\room` | `tavern.png` 是空酒馆，`low-table.png` 是横屏透明圆桌，旧桌图保留作对照 |
+| `public\assets\room` | `low-table.png` 是横屏透明圆桌，旧背景 `tavern.png` 与旧桌图保留作对照 |
 | `public\assets\characters` | 角色像素图集 `characters.png` 与坐标 `characters.json`（由 `prepare-characters.ps1` 生成） |
 | `public\fonts` | 界面像素字体 Fusion Pixel（12px 简体中文，SIL OFL 1.1 开源授权；授权文本 `OFL-fusion-pixel.txt` 与 `LICENSES` 一起保留） |
 | `art-previews` | 固定保留的效果截图与导出的动态预览，按版本分目录 |
@@ -122,7 +189,7 @@ npm start
 
 ## 数据保存范围
 
-昵称、外观、三个造型保存在此浏览器的 localStorage。牌局、聊天和筹码保存在服务器内存：网页刷新可以重连，服务器重启会重置。身份会话令牌也保存在浏览器，不要把自己的浏览器存储发给别人。
+昵称、外观、三个造型保存在此浏览器的 localStorage。座位身份保存在各标签页的 sessionStorage，刷新可重连。牌局、聊天和筹码保存在服务器内存，服务器重启会重置。不要把自己的浏览器存储发给别人。
 
 这是验证玩法与美术方向的 MVP，不包含账号系统、云存档、语音、公网匹配或付费内容。
 

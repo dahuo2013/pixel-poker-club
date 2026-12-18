@@ -51,6 +51,76 @@ test('customizes an avatar and plays a real bot hand at a ten-seat table', async
   expect(errors).toEqual([]);
 });
 
+test('a local invite opens a second seat in the same browser and refresh retains that seat', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async value => { window.copied = value; } },
+  }));
+  await page.goto('/');
+  await expect(page.locator('#connection')).toHaveClass(/online/);
+  await page.getByTestId('create-room').click();
+  const code = await page.getByTestId('room-code').textContent();
+  await page.getByTestId('copy-link').click();
+  await expect(page.getByRole('dialog')).toContainText('局域网');
+  await expect(page.getByRole('dialog')).toContainText(code);
+  await expect(page.getByLabel('本机邀请链接')).toHaveValue(page.url());
+  expect(await page.evaluate(() => window.copied)).toBeUndefined();
+  const opened = page.context().waitForEvent('page');
+  await page.getByRole('link', { name: '在新标签页加入' }).click();
+  const guest = await opened;
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('player-count')).toHaveText('2/10');
+  await expect(guest.getByTestId('player-count')).toHaveText('2/10');
+  const guestId = await guest.locator('.room-seat.self').getAttribute('data-player-id');
+  expect(guestId).not.toBe(await page.locator('.room-seat.self').getAttribute('data-player-id'));
+  await page.getByTestId('start-hand').click();
+  await expect(guest.getByTestId('my-cards').locator('.card-rank')).toHaveCount(2);
+  const cards = await guest.getByTestId('my-cards').textContent();
+  await guest.reload();
+  await expect(guest.locator('.room-seat.self')).toHaveAttribute('data-player-id', guestId);
+  await expect(guest.getByTestId('my-cards')).toHaveText(cards);
+  await expect(page.locator('#connection')).toHaveClass(/online/);
+  await expect(page.getByTestId('player-count')).toHaveText('2/10');
+  await page.getByTestId('fill-bots').click();
+  await expect(page.getByTestId('player-count')).toHaveText('10/10');
+  await page.getByTestId('copy-link').click();
+  await expect(page.locator('#toast')).toContainText('坐满');
+});
+
+test('local hosts share a LAN link and can select it if clipboard access is denied', async ({ page, baseURL }) => {
+  await page.routeWebSocket('**/*', socket => {
+    const server = socket.connectToServer();
+    server.onMessage(raw => {
+      const message = JSON.parse(raw);
+      if (message.type === 'welcome') message.lanHosts = ['192.168.1.9'];
+      socket.send(JSON.stringify(message));
+    });
+  });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async value => {
+      if (window.copied) throw new DOMException('Denied', 'NotAllowedError');
+      window.copied = value;
+    } },
+  }));
+  await page.goto('/');
+  await expect(page.locator('#connection')).toHaveClass(/online/);
+  await page.getByTestId('create-room').click();
+  const invite = new URL(baseURL);
+  invite.hostname = '192.168.1.9';
+  invite.searchParams.set('room', await page.getByTestId('room-code').textContent());
+  await page.getByTestId('copy-link').click();
+  expect(await page.evaluate(() => window.copied)).toBe(invite.href);
+  await page.getByTestId('copy-link').click();
+  await expect(page.getByLabel('邀请链接')).toHaveValue(invite.href);
+});
+
+test('an expired invitation returns to a working join form', async ({ page }) => {
+  await page.goto('/?room=000000');
+  await expect(page.locator('#toast')).toContainText('没有找到');
+  await expect(page.getByTestId('join-room')).toBeVisible();
+  await expect(page.getByTestId('career-mode')).toBeVisible();
+  expect(new URL(page.url()).searchParams.has('room')).toBe(false);
+});
+
 test('two independent browser clients join, chat, play, and reconnect to the same seat', async ({ browser }, testInfo) => {
   const first = await browser.newContext();
   const second = await browser.newContext();

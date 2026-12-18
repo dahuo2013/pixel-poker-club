@@ -1,4 +1,4 @@
-import { COLORS, DEFAULT_AVATAR, sanitizeAvatar } from './shared.mjs';
+import { COLORS, DEFAULT_AVATAR, sanitizeAvatar } from './model.mjs';
 import { drawCharacter, drawCharacterPose, hasCharacterAtlas } from './characters.mjs';
 
 function tint(hex, amount) {

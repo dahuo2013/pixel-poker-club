@@ -1,21 +1,23 @@
-import { CAREERS, EVENTS, MATCH_LENGTH, roleOf, PATHS, EVOLUTIONS } from './careers.mjs';
-import { cardInfo, formatChips } from './shared.mjs';
+import { CAREERS, EVENTS, MATCH_LENGTH, roleOf, PATHS, EVOLUTIONS, cardInfo } from './model.mjs';
+import { avatarMarkup, escape, formatChips } from './ui.mjs';
+import { isWinningCard } from './client-state.mjs';
 
 const icons = ['◈','♣','✦','◐','♥','☾','⚖','♛','⌛','♠','↓','ϟ'];
 const accents = ['#e8b7ff', '#83e8cc', '#ffca7c'];
 const groups = ['牌面派', '心理派', '规则派'];
 const roleColor = role => `--accent:${accents[role.group]}`;
-const miniCard = card => {
+const miniCard = card => miniCardMarkup(card, false);
+function miniCardMarkup(card, winning) {
   if (card == null) return '<i class="night-card">?</i>';
   const info = cardInfo(card);
-  return `<i class="night-card ${info.red ? 'red' : ''}">${info.label}${info.suit}</i>`;
-};
+  return `<i class="night-card ${info.red ? 'red' : ''} ${winning ? 'winning-card' : ''}">${info.label}${info.suit}</i>`;
+}
 const bigCard = card => {
   const { red, label, suit } = cardInfo(card);
   return `<i aria-hidden="true" class="mirror-card ${red ? 'red' : ''}"><b>${label}</b><span>${suit}</span><b>${label}</b></i>`;
 };
 
-export function roster(state, avatarMarkup) {
+export function roster(state) {
   const role = roleOf(state.careerPick);
   const lobby = Boolean(state.room);
   const avatar = { ...state.profile.avatar, character: [7,2,4,5,8,1,6,3,7,5,6,1][CAREERS.indexOf(role)] };
@@ -41,16 +43,17 @@ export function roster(state, avatarMarkup) {
   </section></div>`;
 }
 
-export function careerHud(state, escape) {
+export function careerHud(state) {
   const table = state.table, c = table.career, q = c.question;
   const role = roleOf(c.role), event = EVENTS[c.event];
   const lobby = !table.handNo && !q;
   const last = c.notices.at(-1) !== event?.[0] ? c.notices.at(-1) : '';
   const me = table.players.find(p => p.id === state.playerId);
   const rules = [c.low && '高低分池', c.fork && '时间分叉', c.flash && '六张公牌', event?.[0]].filter(Boolean);
-  const standing = c.complete ? `<div class="night-cover"><section class="night-panel night-result">
+  const standing = c.complete && !state.viewFinalHand ? `<div class="night-cover"><section class="night-panel night-result">
     <small>RAIN CLUB　/　LAST CALL</small><h2>今晚的牌王 · ${escape(c.ranking[0].name)}</h2>
     ${c.ranking.map((p,i) => `<p>${i+1}　${escape(p.name)} <b>${p.score >= 0 ? '+' : ''}${formatChips(p.score)}</b></p>`).join('')}
+    ${table.result ? '<button data-action="toggle-ranking">查看最后一手</button>' : ''}
     <button data-action="leave" class="night-primary">返回酒馆</button></section></div>` : '';
   const vote = q ? `<div class="night-cover"><section class="night-panel night-choice" role="dialog" data-testid="career-question">
     <header><h2>${escape(q.title)}</h2><b><span data-turn-seconds></span>s</b></header><p>${escape(q.description)}</p>
@@ -72,15 +75,21 @@ export function careerHud(state, escape) {
     ${c.notes.length ? `<p>仅你可见 · ${escape(c.notes.join(' · '))}</p>` : ''}
   </section></div>` : '';
   return `<section class="night-hud" style="${roleColor(role)}">
-    <button class="night-token" data-action="${lobby ? 'career-select' : 'career-skill'}" data-testid="career-skills">
-      <b>${role.name}　${lobby ? '换职业' : `◆ ${c.energy}/4`}</b>
+    <button class="night-token" data-action="${c.complete ? 'toggle-ranking' : lobby ? 'career-select' : 'career-skill'}" data-testid="career-skills">
+      <b>${role.name}　${c.complete ? '查看排名' : lobby ? '换职业' : `◆ ${c.energy}/4`}</b>
       <span>${table.handNo}/${MATCH_LENGTH} 手　骚动 ${'▰'.repeat(c.heat)}${'▱'.repeat(4-c.heat)}</span>
       ${!lobby && c.skills.some(s => s.choices.length) ? '<strong>有招可用 ›</strong>' : ''}</button>
     <aside class="night-feed" aria-live="polite">
       ${rules.length ? `<b>${rules.join(' · ')}</b>` : ''}${last ? `<span>${escape(last)}</span>` : ''}
       ${event && table.phase === 'preflop' ? `<small>${event[1]}</small>` : ''}
       ${c.notes.length || c.extras.length ? `<em>仅你可见 · ${escape(c.notes.at(-1) || '')} ${c.extras.map(miniCard).join('')}</em>` : ''}
-      ${c.second ? `<div class="second-line">乙 · ½ ${c.second.map(miniCard).join('')}</div>` : ''}
+        ${table.result ? '' : secondBoard(state)}
     </aside>${skills}${vote}${standing}
   </section>`;
+}
+
+export function secondBoard(state) {
+    const cards = state.table.career?.second;
+    if (!cards) return '';
+    return `<div class="second-line">乙 · ½ ${cards.map(card => miniCardMarkup(card, isWinningCard(state, card, 'second'))).join('')}</div>`;
 }

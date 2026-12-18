@@ -1,7 +1,7 @@
 import { chromium } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { CHARACTERS } from '../public/shared.mjs';
+import { CHARACTERS } from '../public/model.mjs';
 
 const source = new URL('../art-source/v16-close-table/', import.meta.url);
 const dest = new URL('../public/assets/characters/', import.meta.url);

@@ -1,3 +1,18 @@
+async function loadCatalog() {
+  const url = new URL('../shared/catalog.json', import.meta.url);
+  // Node-based art tools read the file directly; browsers need no JSON import attributes.
+  if (url.protocol === 'file:') return (await import(url.href, { with: { type: 'json' } })).default;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`无法加载游戏配置：HTTP ${response.status}`);
+  return response.json();
+}
+
+const catalog = await loadCatalog();
+
+export const { DEFAULT_AVATAR, AVATAR_LIMITS, SUITS, SKILLS, EFFECTS, ENERGY, STREETS,
+  CAREERS, EVENTS, EVOLUTIONS, PATHS, MATCH_LENGTH } = catalog;
+export const roleOf = id => CAREERS.find(role => role.id === id);
+
 export const COLORS = {
   skin: ['#f7d8b5', '#efbe94', '#daa077', '#bd815c', '#9c6248', '#744735', '#53382e', '#e3b5a2'],
   hair: ['#242330', '#49322d', '#80513a', '#bd8050', '#e9c574', '#e99ab1', '#81beb9', '#d2d7df'],
@@ -17,27 +32,6 @@ export const CHARACTERS = Object.freeze([
   Object.freeze({ id: 'student', name: '普丽娅', title: '熬夜大学生', blurb: '写代码写到打烊，拿到好牌藏不住笑。' }),
 ]);
 
-export const DEFAULT_AVATAR = Object.freeze({
-  character: 1,
-  skin: 1,
-  face: 0,
-  eyes: 0,
-  brows: 0,
-  mouth: 0,
-  hair: 0,
-  hairColor: 0,
-  outfit: 0,
-  outfitColor: 0,
-  glasses: 1,
-  hat: 0,
-});
-
-export const AVATAR_LIMITS = Object.freeze({
-  character: CHARACTERS.length + 1,
-  skin: 8, face: 4, eyes: 5, brows: 4, mouth: 4,
-  hair: 6, hairColor: 8, outfit: 4, outfitColor: 8, glasses: 4, hat: 3,
-});
-
 export function sanitizeAvatar(value) {
   const result = {};
   for (const [key, count] of Object.entries(AVATAR_LIMITS)) {
@@ -54,8 +48,6 @@ export function sanitizeName(value) {
   return name || '像素旅人';
 }
 
-export const SUITS = ['♣', '♦', '♥', '♠'];
-
 export function cardInfo(card) {
   const rank = card % 13 + 2;
   const suit = Math.floor(card / 13);
@@ -65,32 +57,4 @@ export function cardInfo(card) {
     suit: SUITS[suit],
     red: suit === 1 || suit === 2,
   };
-}
-
-export function formatChips(value) {
-  return new Intl.NumberFormat('zh-CN').format(value || 0);
-}
-
-// What the player is drawing to with the flop or turn out: four to a flush, or four to a straight.
-export function drawHint(cards, board) {
-  if (cards.length !== 2 || cards.some(card => card === null || card === undefined) || board.length < 3 || board.length > 4) return '';
-  const all = [...cards, ...board];
-  const suits = [0, 0, 0, 0];
-  for (const card of all) suits[Math.floor(card / 13)]++;
-  const hints = [];
-  if (suits.some(count => count === 4)) hints.push('同花听牌');
-  const ranks = new Set(all.map(card => card % 13 + 2));
-  if (ranks.has(14)) ranks.add(1);
-  let open = false, inside = false, made = false;
-  for (let low = 1; low <= 10; low++) {
-    const missing = [0, 1, 2, 3, 4].filter(step => !ranks.has(low + step));
-    if (!missing.length) made = true;
-    else if (missing.length === 1) {
-      if ((missing[0] === 0 && low + 5 <= 14) || (missing[0] === 4 && low >= 2)) open = true;
-      else inside = true;
-    }
-  }
-  if (!made && open) hints.push('两头顺听牌');
-  else if (!made && inside) hints.push('卡顺听牌');
-  return hints.join(' · ');
 }

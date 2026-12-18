@@ -1,0 +1,137 @@
+import { sanitizeAvatar, sanitizeName } from './model.mjs';
+
+export const readStored = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+};
+export const store = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* The game also works without persistent browser storage. */ }
+};
+
+const seatKey = 'ppc-token';
+
+function readSeatToken() {
+  try {
+    const navigation = performance.getEntriesByType('navigation')[0]?.type;
+    // A popup with an opener starts with a copy of the original tab's sessionStorage.
+    if (window.opener && navigation === 'navigate') return null;
+    const token = sessionStorage.getItem(seatKey);
+    if (token) return token;
+    // Only an existing room tab being refreshed may claim a pre-upgrade seat.
+    if (navigation === 'reload' && new URLSearchParams(location.search).has('room')) {
+      const previous = readStored(seatKey, null);
+      if (previous) {
+        sessionStorage.setItem(seatKey, previous);
+        localStorage.removeItem(seatKey);
+        return previous;
+      }
+    }
+  } catch (error) {
+    console.warn('无法读取本标签页的座位，刷新后需要重新入座。', error);
+  }
+  return null;
+}
+
+export function saveSeatToken(token) {
+  try {
+    sessionStorage.setItem(seatKey, token);
+  } catch (error) {
+    console.warn('无法保存本标签页的座位，刷新后需要重新入座。', error);
+  }
+}
+
+export function createState() {
+  const profile = readStored('ppc-profile', {});
+  const looks = readStored('ppc-looks', null);
+  return {
+    profile: { name: sanitizeName(profile.name), avatar: sanitizeAvatar(profile.avatar) },
+    token: readSeatToken(),
+    looks: Array.isArray(looks) ? looks : [null, null, null],
+    connected: false, welcomed: false, room: null, table: null, playerId: null, lanHosts: [],
+    winningHands: [], focusHand: -1,
+    actionDeadline: null, nextHandAt: null, clockOffset: 0,
+    chatDraft: '', raiseTo: 0, pendingAction: false, draft: null, tab: 'face',
+    sound: readStored('ppc-sound', false), stopped: false,
+    joinOpen: false, sceneOnly: false, socialTab: 'chat', socialOpen: false,
+    mode: 'classic', picking: null, partyEnabled: false,
+    careerPick: 'mirror', preview: 'power', roster: false, careerOpen: false, careerEnabled: false,
+  };
+}
+
+export function inviteLinks(origin, code, lanHosts) {
+  const url = new URL('/', origin);
+  url.searchParams.set('room', code);
+  const local = /^(?:localhost\.?|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\]|\[::\])$/.test(url.hostname);
+  if (!local) return [url.href];
+  return lanHosts.map(host => {
+    const link = new URL(url);
+    link.hostname = host;
+    return link.href;
+  });
+}
+
+export function applyTableState(state, message, now) {
+  const oldTurn = state.table?.turnId;
+  const oldPhase = state.table?.phase;
+  if (state.room?.code !== message.room.code || state.table?.handNo !== message.table.handNo) {
+    state.inspect = null;
+    state.picking = null;
+    state.focusHand = -1;
+    state.viewFinalHand = false;
+  }
+  if (oldTurn !== message.table.turnId && state.table?.legal) state.picking = null;
+  if (oldTurn !== message.table.turnId) state.careerOpen = false;
+  if (message.table.handNo || message.table.career?.question) state.roster = false;
+  if (message.table.career && state.room?.code !== message.room.code) state.careerPick = message.table.career.role;
+  state.room = message.room;
+  state.table = message.table;
+  state.winningHands = winningHands(state.table.result);
+  state.playerId = message.playerId;
+  state.actionDeadline = message.actionDeadline;
+  state.nextHandAt = message.nextHandAt;
+  state.clockOffset = message.serverTime - now;
+  state.pendingAction = false;
+  const { legal } = state.table;
+  state.raiseTo = legal?.canRaise
+    ? clampRaise(legal, oldTurn === state.table.turnId && state.raiseTo ? state.raiseTo : legal.minRaiseTo)
+    : legal?.minRaiseTo || 0;
+  if (oldPhase && oldPhase !== state.table.phase) return state.table.phase === 'showdown' ? 'win' : 'tick';
+  if (oldTurn !== state.table.turnId && state.table.toAct === state.playerId) return 'tick';
+}
+
+function winningHands(result) {
+  if (!result || result.reason === 'fold') return [];
+  return result.winners.flatMap(winner => {
+    const hands = winner.hands ?? [{ board: 'main', name: winner.handName, cards: winner.cards }];
+    return hands.filter(hand => hand.cards?.length === 5)
+      .map(hand => ({ ...hand, playerId: winner.id, playerName: winner.name }));
+  });
+}
+
+export function isWinningCard(state, card, board, playerId) {
+  return state.winningHands.some((hand, index) =>
+    (state.focusHand === -1 || index === state.focusHand)
+    && (playerId ? hand.playerId === playerId : hand.board === board)
+    && hand.cards.includes(card));
+}
+
+export function clampRaise(legal, amount) {
+  return Math.min(legal.maxRaiseTo, Math.max(legal.minRaiseTo, Math.round(amount)));
+}
+
+export function raisePreset(table, preset) {
+  const { legal, currentBet, pot } = table;
+  return { min: legal.minRaiseTo, half: currentBet + Math.ceil(pot / 2), pot: currentBet + pot, all: legal.maxRaiseTo }[preset];
+}
+
+export function actionPayload({ table, raiseTo }, action) {
+  const { legal, turnId } = table;
+  if (action === 'allin') return legal.canRaise ? { action: 'raise', turnId, amount: legal.maxRaiseTo } : null;
+  return action === 'raise' ? { action, turnId, amount: raiseTo } : { action, turnId };
+}
+
+export function skillPayload(turnId, rule, value) {
+  const payload = { skill: rule.id, turnId };
+  if (rule.input === 'insurance') payload.action = value;
+  else if (rule.input) payload[rule.input] = rule.input === 'card' ? Number(value) : value;
+  return payload;
+}

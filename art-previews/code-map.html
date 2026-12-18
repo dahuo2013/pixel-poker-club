@@ -1,164 +1,483 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel Poker Club | Code atlas</title>
+<title>像素牌友会 · 代码导图 | Pixel Poker Club · Code map</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#10181e;color:#f9edda;font:16px/1.55 system-ui,sans-serif}
-main{max-width:1160px;margin:auto;padding:42px 4vw 70px}small,code,.eyebrow,button,.number{font:14px/1.5 ui-monospace,Consolas,monospace}
-.eyebrow{letter-spacing:2px;color:#f6c779}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,56px);line-height:1.14;margin:9px 0 14px}
-h2{font-size:23px;margin:36px 0 13px}p,small{color:#b4c6cb}strong,b{color:#fff0d2}a{color:#86e3c5;text-underline-offset:4px}
-.summary,.steps{display:grid;gap:12px;grid-template-columns:repeat(3,1fr);margin-top:22px}
-article,.panel{background:#18262e;border:1px solid #334650;border-radius:12px;padding:18px}
-article strong{display:block;font-size:30px}.panel{margin-top:13px}.steps{grid-template-columns:repeat(4,1fr);margin:12px 0}
-.steps article{border-top:3px solid var(--c);padding:14px}.steps code{color:var(--c)}.steps p{font-size:14px;margin-top:6px}
+:root{color-scheme:dark;--paper:#f1f5f7;--muted:#aec1cf;--ink:#0b131e;--line:#2a4154;--gold:#ffd084;--mono:Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1320px;margin:auto;padding:24px clamp(16px,4vw,56px) 50px}
+h1,h2,h3,p,ol{margin:0}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.2;letter-spacing:-.02em}
+h2{font-size:21px}
+h3{font-size:17px}
+code,.number,.brand,.bridge,.index{font:14px/1.4 var(--mono)}
+p,small,td:last-child{color:var(--muted)}
+a{color:#8ee6d3;text-underline-offset:4px}
+button,input,.languages a{font:inherit;font-size:14px;background:#132232;color:var(--paper);border-radius:7px;padding:7px 12px;border:1px solid #395166}
+button{cursor:pointer}
+button:hover,button[aria-pressed=true],.languages a[aria-current=true]{color:var(--c,var(--gold));border-color:currentColor;background:#1c2e3b}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+header,.title,.section-head,.brand,.languages,.filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.title,.section-head{justify-content:space-between}
+.brand{font-weight:bold;letter-spacing:.12em;color:var(--gold)}
+.brand b{display:grid;place-items:center;width:30px;height:34px;border:1px solid #946b42;border-radius:6px;background:#34281e;font-size:22px}
+.languages{gap:5px}
+.languages a{text-decoration:none}
+.title{margin:24px 0 8px;align-items:baseline}
+.title button{font-weight:600;color:#8ee6d3}
+.section-head{margin:26px 0 12px}
+.index{color:var(--gold);margin-right:9px}
+.panel,.diagram{background:#101e2b;border:1px solid var(--line);border-radius:14px;padding:18px}
+.diagram{background:radial-gradient(#263a4b .85px,transparent .85px) 0 0/16px 16px,#0e1b28}
+.graph{display:grid;grid-template-columns:minmax(0,1fr) 106px minmax(0,1fr) 106px minmax(0,1fr)}
+.cluster{background:#111f2e;border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:12px;display:flex;flex-direction:column;min-width:0}
+.cluster header{margin:0 2px 10px;color:var(--c)}
+.nodes{display:grid;flex:1;grid-auto-rows:1fr;gap:6px}
+.node{display:flex;align-items:center;justify-content:space-between;gap:2px 8px;flex-wrap:wrap;background:#192b3b;border:1px solid transparent;border-radius:6px;padding:7px 9px;text-decoration:none;min-width:0}
+.node code{color:var(--c);font-weight:bold}
+.node span{font-size:13px;color:#ccdae4}
+.node:hover,.node.active{border-color:var(--c);background:#0b1723}
+.node.active{box-shadow:inset 3px 0 var(--c)}
+.bridge{align-self:center;text-align:center;color:var(--muted);font-size:12px;display:grid;gap:8px}
+.bridge b{color:#e1e9ec}
+.bridge i{display:block;height:1px;background:#7894ab;position:relative;margin:5px 0}
+.bridge i::after{content:"";position:absolute;border:5px solid transparent;border-left-color:#9db7cc;right:-5px;top:-5px}
+.bridge i:last-of-type{transform:rotate(180deg)}
+.shared{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:12px;margin-top:15px;--c:var(--gold)}
+.shared .node{justify-content:center}
+.shared b{color:var(--gold);font-weight:500;font-size:13px}
+.filters{gap:7px}
+.filters button{font-size:13px}
+.steps{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;padding:0}
+.step{display:grid;grid-template-rows:auto auto 1fr auto;background:#142333;border:1px solid var(--line);border-radius:10px;padding:15px;overflow-wrap:anywhere}
+.step h3{margin:6px 0}
+.step p{font-size:14px;margin:6px 0 10px}
+.step a{font:13px var(--mono);color:var(--c)}
+.step code{font-size:13px;color:var(--c)}
+.step .index{font-weight:bold}
+.summary{display:flex;gap:10px 30px;flex-wrap:wrap;margin-bottom:15px}
+.summary strong{font-size:21px;color:var(--gold);margin-right:6px}
 .stack{height:26px;display:flex;border-radius:5px;overflow:hidden;gap:2px;margin:3px 0 15px}
-.stack div{background:var(--c)}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-button,input{background:#1f303a;color:inherit;border-radius:6px;padding:8px 12px;border:1px solid #435763}
-button{cursor:pointer}button:hover,button[aria-pressed=true]{border-color:var(--c,#f6c779);color:var(--c,#f6c779);background:#0f1b22}
+.stack div{background:var(--c)}
 button i{background:var(--c);width:9px;height:9px;display:inline-block;margin-right:7px}
 .row{display:grid;grid-template-columns:185px 1fr 80px 68px;gap:10px;align-items:center;padding:4px 0}
 .bar{height:11px;background:#233944;border-radius:3px}.bar div{height:100%;border-radius:3px;background:var(--c)}
 .number{text-align:right}.search{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin:18px 0}
-input{font:inherit;width:min(100%,430px)}.sheet{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+input{font-size:16px;width:min(100%,460px)}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left;overflow-wrap:anywhere}
 td,th{padding:10px 8px;border-bottom:1px solid #344952}th{color:#b1c9d2}td:first-child{border-left:3px solid var(--c)}
-td:nth-child(2){white-space:nowrap}tr:hover td{background:#1b313b}td:last-child{color:#c1d3d8}footer{margin-top:20px}
-@media(max-width:780px){.steps,.summary{grid-template-columns:1fr 1fr}.row{grid-template-columns:125px 1fr 50px 54px;gap:5px;font-size:13px}.panel{padding:12px}}
-@media(max-width:510px){.steps,.summary{grid-template-columns:1fr}.row{grid-template-columns:1fr 54px 50px}.bar{display:none}article{padding:12px}}
+td:nth-child(2){max-width:350px}tr:hover td{background:#1b313b}footer{margin-top:20px}
+@media(max-width:1000px){
+  .graph{grid-template-columns:minmax(0,1fr) 82px minmax(0,1fr) 82px minmax(0,1fr)}
+  .cluster,.diagram{padding:9px}
+  .node{flex-direction:column;align-items:start;justify-content:center}
+  .node code{font-size:13px}
+  .steps{grid-template-columns:1fr 1fr}
+}
+@media(max-width:780px){
+  .graph,.shared{display:flex;flex-direction:column;align-items:stretch}
+  .node{flex-direction:row;justify-content:space-between;align-items:center}
+  .bridge{display:flex;align-items:center;padding:8px 0;gap:12px}
+  .bridge i{width:20px;transform:rotate(90deg)}
+  .bridge i:last-of-type{transform:rotate(-90deg)}
+  .shared{gap:6px}
+  .shared b{text-align:center;align-self:center}
+  .shared b i{display:inline-block;transform:rotate(90deg)}
+  .row{grid-template-columns:150px 1fr 51px 51px;gap:5px;font-size:13px}
+  .panel{padding:12px}
+  table,tbody{display:block}
+  thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  tr{display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+  td{padding:0;border:0;min-width:0}
+  td:first-child{padding-left:6px;font-size:12px}
+  td:nth-child(2),td:last-child{grid-column:1/-1;max-width:none}
+  td.number{grid-area:1/2;color:var(--muted)}
+  td.number::after{content:" " attr(data-unit)}
+}
+@media(max-width:560px){
+  .brand{font-size:12px;gap:6px;letter-spacing:.04em}
+  .languages a{padding:6px 8px;font-size:13px}
+  .steps{grid-template-columns:1fr}
+  .row{grid-template-columns:1fr 58px 52px}
+  .bar{display:none}
+  .node code{overflow-wrap:anywhere}
+  .summary{display:grid;gap:4px}
+}
 </style>
+</head>
+<body>
 <main>
-  <div class="eyebrow">♠ PIXEL POKER CLUB / V20 / 15 DEC 2026</div>
-  <h1>Where the game lives</h1>
-  <p>The browser draws the table. The Node.js server owns the deck, decisions and balances. WebSockets keep every seat in sync.</p>
-  <div class="summary" id="summary"></div>
-  <h2>Follow one click: Raise</h2>
-  <div class="steps">
-    <article style="--c:#79d9c0"><code>01 / Browser</code><h3>Send intent →</h3><p><a href="../public/app.mjs">app.mjs:708</a><br>submitAction sends the action, amount and turn ID. It does not award chips.</p></article>
-    <article style="--c:#8fc2ff"><code>02 / WebSocket</code><h3>Route →</h3><p><a href="../server.mjs">server.mjs:229</a><br>onMessage finds the room and acting seat, then checks that the turn is still current.</p></article>
-    <article style="--c:#f6c779"><code>03 / Rules</code><h3>Decide →</h3><p><a href="../lib/table.mjs">table.mjs:139</a><br>act validates and pays the bet. progress chooses the next player, deals a street or settles the hand.</p></article>
-    <article style="--c:#daa4ea"><code>04 / Per seat</code><h3>Redraw ↺</h3><p><a href="../server.mjs">server.mjs:184</a><br>sendState uses viewFor(id) to hide private cards. <a href="../public/app.mjs">app.mjs:569</a> renders each player's view.</p></article>
-  </div>
-  <div class="panel"><b>One poker engine, three modes</b><p>Classic uses <code>PokerTable</code> directly. <code>PartyTable</code> and <code>CareerTable</code> each extend it independently. Both share hand evaluation and pot settlement in <a href="../lib/poker.mjs">poker.mjs</a>. Rooms and sessions live in server memory; profile and appearance preferences live in the browser.</p></div>
-  <h2>What runs in the game?</h2>
-  <div class="panel"><div id="runtime"></div><small>Percent of runtime lines. Bar lengths use the same 0–100% scale. Shared modules count once.</small></div>
-  <h2>All source files</h2>
-  <p>Choose a category or search by file, feature or function. Click a filename to open its local source.</p>
-  <div class="panel">
-    <div id="stack" class="stack"></div>
-    <div class="filters" id="filters"></div>
-    <div class="search"><input type="search" id="query" placeholder="Try: mirror, poker, rain, seat, pots" aria-label="Find a file"><span id="matches" aria-live="polite"></span></div>
-    <div class="sheet"><table><thead><tr><th>Area</th><th>Source file</th><th class="number">Lines</th><th>What to look for</th></tr></thead><tbody id="list"></tbody></table></div>
-  </div>
-  <footer><small>Static snapshot. Physical lines include blanks and comments; not a measure of complexity, load time or performance. Runtime means statically reachable from public\index.html or server.mjs, including linked CSS. Tests include Playwright configuration. Excludes dependencies, reports, documentation, manifests, generated data and art. This map is not counted.</small></footer>
+  <header>
+    <div class="brand"><b aria-hidden="true">♠</b> PIXEL POKER CLUB</div>
+    <nav class="languages" aria-label="语言 / Language">
+      <a href="#zh" lang="zh-CN">中文</a><a href="#en" lang="en">English</a>
+    </nav>
+  </header>
+  <div class="title"><h1 id="title"></h1><button id="jump"></button></div>
+  <p id="intro"></p>
+  <section>
+    <div class="section-head"><h2><span class="index">01</span><span id="architecture"></span></h2><small id="hint"></small></div>
+    <div class="diagram">
+      <div class="graph" id="graph"></div>
+      <div class="shared" id="shared"></div>
+    </div>
+  </section>
+  <section>
+    <div class="section-head">
+      <h2><span class="index">02</span><span id="trace"></span></h2>
+      <div class="filters" id="flows" role="group" aria-labelledby="trace"></div>
+    </div>
+    <ol class="steps" id="steps" aria-live="polite"></ol>
+  </section>
+  <section>
+    <div class="section-head"><h2><span class="index">03</span><span id="counts"></span></h2></div>
+    <div class="panel">
+      <div class="summary" id="summary"></div>
+      <div id="runtime"></div>
+      <small id="scale"></small>
+    </div>
+  </section>
+  <section id="files">
+    <div class="section-head"><h2><span class="index">04</span><span id="directory"></span></h2><small id="find"></small></div>
+    <div class="panel">
+      <div id="stack" class="stack"></div>
+      <div class="filters" id="filters" role="group" aria-labelledby="directory"></div>
+      <div class="search"><input type="search" id="query"><span id="matches" aria-live="polite"></span></div>
+      <table><thead><tr><th id="area"></th><th id="file"></th><th class="number" id="lines"></th><th id="detail"></th></tr></thead><tbody id="list"></tbody></table>
+    </div>
+  </section>
+  <footer><small id="note"></small></footer>
 </main>
 <script>
 const sections = [
-  ['Browser','#79d9c0','public',[
-    ['index.html',59,'Page entry, global controls, canvas and stylesheets'],
-    ['app.mjs',1028,'connect:86 · home:194 · seats:315 · actions:412 · party:481 · room:505 · render:569 · avatar editor:639 · click handler:747 · clock:995'],
-    ['career-ui.mjs',86,'Role picker, match HUD, votes and mirror choice cards'],
-    ['room-layout.mjs',56,'Seat positions, perspective, rail, card and chip anchors'],
-    ['room-scene.mjs',143,'Tavern layers, table transparency and wrist masking'],
-    ['chips.mjs',67,'Balance-to-stack conversion and canvas chip sprites'],
-    ['characters.mjs',144,'Character and seated atlases, portrait and court-card art'],
-    ['pixel.mjs',306,'Custom pixel avatars and skyline drawing'],
-    ['unified-scene.mjs',458,'Current cafe scene: rain, moon, ferry, coffee steam, pets and render loop'],
-    ['city-lights.mjs',283,'Window light patterns and glow'],
-    ['pet-actors.mjs',141,'Pet animation poses and timing'],
-    ['style.css',592,'Global design, controls, forms, dialogs and base styles'],
-    ['room.css',533,'Full-screen room layers, cards, chips, player tags and mobile layout'],
-    ['cafe.css',159,'Home scene, menu, motion controls and responsive framing'],
-    ['party.css',71,'Free skills panel, feedback and shared mode controls'],
-    ['career.css',124,'Career picker, role cards, event and mirror styling']
+  [['浏览器前端','Browser'],'#79d9c0','public',[
+    ['index.html',59,'网页入口、全局控件、画布与样式表','Page entry, global controls, canvas and stylesheets'],
+    ['app.mjs',564,'界面入口、事件绑定、好友邀请、消息处理和重绘','Browser entry, events, friend invitations, messages and rendering','onMessage render submitAction mountRoomScene copyInvite'],
+    ['model.mjs',60,'读取共享数据，处理牌面、角色和昵称','Catalog loading, card labels, avatars and names','loadCatalog cardInfo sanitizeAvatar sanitizeName'],
+    ['client.mjs',31,'WebSocket 收发、连接和断线重连','WebSocket messages, connection lifecycle and reconnect','createClient connect send'],
+    ['client-state.mjs',137,'标签页独立座位、邀请链接、牌局快照、行动请求与获胜牌组','Per-tab seats, invite links, snapshots, action requests and winning hands','sessionStorage readSeatToken saveSeatToken inviteLinks applyTableState actionPayload isWinningCard raisePreset'],
+    ['ui.mjs',26,'头像模板、文本转义与筹码格式化','Avatar markup, escaping and chip formatting','avatarMarkup formatChips'],
+    ['home-ui.mjs',41,'首页菜单、练习模式与加入房间','Home menu, practice modes and room entry','renderHome'],
+    ['editor-ui.mjs',79,'捏脸工坊与造型存档','Character editor and saved looks','openEditor savedLooksMarkup'],
+    ['room-ui.mjs',293,'座位、累计投入、扣款浮字、公共牌、赢家高亮与操作栏','Seats, contributions, payment effects, board, winner highlights and action dock','renderRoom seatMarkup paymentMarkup boardMarkup tableNotice dockMarkup'],
+    ['party-ui.mjs',49,'自由技能操作与私密提示','Free skill controls and private notices','partyMarkup'],
+    ['career-ui.mjs',95,'选职、职业面板、投票与第二牌面','Role picker, career HUD, votes and second board','roster careerHud secondBoard'],
+    ['room-layout.mjs',56,'座位、桌沿、卡牌与筹码坐标','Seat positions, rail, card and chip anchors','seatLayout boardLayout railY'],
+    ['room-scene.mjs',140,'西雅图背景、透明桌面与手臂遮罩','Seattle backdrop, transparent table and wrist masking','RoomScene mount placeForearms'],
+    ['chips.mjs',67,'筹码堆分档与画布绘制','Balance-to-stack conversion and canvas chip sprites','chipStacks paintChips'],
+    ['characters.mjs',144,'角色图集、入座姿势与 J/Q/K 人像','Character atlases, seated poses and court-card art','loadCharacterAtlas drawCourt'],
+    ['pixel.mjs',306,'绘制自定义像素头像和天际线','Custom pixel avatars and skyline drawing','renderAvatar drawSkyline'],
+    ['unified-scene.mjs',480,'首页与牌桌共用的动画循环：雨、月光、邮轮、热气和宠物','Shared café and table animation: rain, moon, ferry, steam and pets','UnifiedScene drawExterior sampleUnifiedFerry setRoomCanvas'],
+    ['city-lights.mjs',283,'城市窗灯闪烁、亮度与光晕','Window light patterns, brightness and glow','CityLightLayer sampleCityLight'],
+    ['pet-actors.mjs',141,'宠物姿势、呼吸与动作时序','Pet poses, breathing and animation timing','samplePetPose'],
+    ['style.css',592,'全局控件、表单、弹窗与基础样式','Global controls, forms, dialogs and base styles'],
+    ['room.css',562,'牌桌图层、卡牌高亮、筹码、名牌与移动端布局','Room layers, card highlights, chips, name tags and mobile layout','winning-card payment-pop hand-total'],
+    ['cafe.css',159,'首页场景、菜单、动画开关与响应式取景','Home scene, menu, motion controls and responsive framing'],
+    ['party.css',71,'自由技能面板、反馈与模式切换样式','Free skills panel, feedback and mode controls'],
+    ['career.css',124,'职业选择、角色卡、事件和镜中双生样式','Career picker, role cards, events and mirror styling']
   ]],
-  ['Server','#8fc2ff','lib',[
-    ['server.mjs',471,'Node entry · HTTP, sockets, timers:102, sendState:184, messages:229 and mode selection:285'],
-    ['table.mjs',323,'Classic PokerTable · startHand:65, legalActions:120, act:139, progress:181, finish:249, viewFor:303'],
-    ['poker.mjs',130,'Shuffle, rankFive:22, evaluateHand:50, lowHand:77 and distributePots:84'],
-    ['bots.mjs',77,'Practice opponents, skill choices and betting decisions'],
-    ['party-table.mjs',238,'Free skill mode: energy, secret bets, information and payouts'],
-    ['career-table.mjs',454,'Career matches · private choices:53, startHand:101, viewFor:179, events:210, auction:383, settlement:413'],
-    ['career-skills.mjs',223,'Career skill availability:10 and effects:91, including mirror and oracle']
+  [['Python 后端','Python backend'],'#8fc2ff','backend',[
+    ['__init__.py',1,'Python 后端包','Python backend package'],
+    ['__main__.py',30,'服务入口、监听地址、端口和 Windows 文件传输设置','Server entry, host, port and Windows file transfer settings','python -m backend AIOHTTP_NOSENDFILE'],
+    ['catalog.py',45,'读取共享数据、校验玩家资料、生成牌面名称','Read shared data, validate profiles and label cards','profile face'],
+    ['server.py',194,'aiohttp 静态资源、局域网地址、WebSocket 连接与握手','aiohttp static files, LAN addresses, WebSocket connections and handshake','lan_addresses static_file Connection.handle create_app'],
+    ['rooms.py',345,'建房、邀请限制、加入、重连、计时、机器人调度与按座位广播','Rooms, invitation limits, reconnect, timers, bot scheduling and per-seat updates','Rooms.handle invite_error join schedule timeout send_state broadcast add_bots'],
+    ['table.py',365,'普通德扑状态机、下注合法性、扣款、推进、结算与可见手牌','Classic poker state machine, legal actions, payments, settlement and card privacy','PokerTable start_hand legal_actions act debit pay progress finish view_for'],
+    ['poker.py',141,'洗牌、最佳五张、听牌提示、主池和边池分配','Shuffle, best five cards, draw hints, main and side pot distribution','shuffled_deck rank_five evaluate_hand draw_hint distribute_pots low_hand'],
+    ['bots.py',76,'机器人打牌策略：估算牌力，决定弃牌、过牌、跟注或加注，选择技能','Bot strategy: estimate strength, fold, check, call, raise and select skills','choose_bot_action bot_profile try_party_skill try_career'],
+    ['party.py',227,'自由技能：能量、暗注、信息可见性与赔付','Free skills: energy, secret bets, visibility and payouts','PartyTable options use_skill view_for'],
+    ['career.py',537,'职业赛程、秘密选择、酒馆事件、拍卖与分池','Career matches, private choices, events, auction and settlement','CareerTable Question resolve_question auction settle_skills'],
+    ['career_skills.py',275,'职业技能的可用条件与执行，包括幻术师和占卜师','Career skill eligibility and effects, including mirror and oracle','career_options activate']
   ]],
-  ['Shared','#f6c779','public',[
-    ['shared.mjs',96,'Card labels, chip formatting, avatar defaults, names and draw hints'],
-    ['careers.mjs',38,'12 careers, event descriptions, evolution paths and match length'],
-    ['skills.mjs',22,'Free skill names, costs, valid streets and inputs']
+  [['共享数据','Shared data'],'#f6c779','shared',[
+    ['catalog.json',372,'外观限制、花色、自由技能、职业与事件定义','Avatar constraints, suits, free skills, careers and events','AVATAR_LIMITS SKILLS CAREERS EVENTS']
   ]],
-  ['Unit & socket tests','#d6a4e7','tests',[
-    ['career.test.mjs',134,'Mirror privacy, auction, all-in choices, split pots and growth'],
-    ['party.test.mjs',191,'Free skill effects, limits and privacy'],
-    ['poker.test.mjs',204,'Hand ranks, betting rules, pots, blinds and conservation'],
-    ['server.test.mjs',152,'Real sockets, room capacity, authority and reconnection'],
-    ['room-layout.test.mjs',60,'Seat geometry, chip stacks and hand hints'],
-    ['city-ambience.test.mjs',158,'Light, reflection and ambience behavior'],
-    ['pet-animation.test.mjs',84,'Pet pose cycles and masks']
+  [['单元与联机测试','Unit & socket tests'],'#d6a4e7','tests',[
+    ['test_career.py',166,'幻术师隐私、拍卖、全下、分池与成长','Mirror privacy, auction, all-in choices, split pots and growth'],
+    ['test_party.py',181,'自由技能效果、限制与保密','Free skill effects, limits and privacy'],
+    ['test_poker.py',184,'牌型、听牌、下注、机器人、盲注、边池与筹码守恒','Hand ranks, draws, betting rules, bots, blinds, side pots and chip conservation'],
+    ['test_server.py',151,'真实连接、局域网邀请、房间人数、权限和重连','Real sockets, LAN invitations, capacity, authority and reconnection'],
+    ['room-layout.test.mjs',47,'座位几何与筹码堆','Seat geometry and chip stacks'],
+    ['city-ambience.test.mjs',158,'灯光、倒影与环境动画','Light, reflection and ambience behavior'],
+    ['pet-animation.test.mjs',84,'宠物动作周期与遮罩','Pet pose cycles and masks']
   ]],
-  ['Browser tests','#b09aec','e2e',[
-    ['playwright.config.mjs',30,'Browser choice, test server, timeout and trace configuration'],
-    ['demo.spec.mjs',125,'Bot hand, friends, reconnect, avatar editing and mobile rotation'],
-    ['career.spec.mjs',53,'Role locking, energy, reconnect and event decisions'],
-    ['party.spec.mjs',64,'Private results, blind calls and free skill controls'],
-    ['room.spec.mjs',284,'Rail, wrist contact, layout collisions and chip rendering'],
-    ['ambience.spec.mjs',354,'Pixel checks for ferry, steam, rain, lights and pets'],
-    ['cafe.spec.mjs',192,'Home scene, mobile entry and reduced motion']
+  [['浏览器测试','Browser tests'],'#b09aec','e2e',[
+    ['playwright.config.mjs',31,'浏览器选择、测试服务、超时与追踪配置','Browser choice, test server, timeout and tracing'],
+    ['demo.spec.mjs',195,'机器人、多标签页邀请、重连、捏脸与手机旋转','Bot hand, multi-tab invitations, reconnect, avatar editing and mobile rotation'],
+    ['career.spec.mjs',53,'锁定职业、灵感、重连与事件决策','Role locking, energy, reconnect and event decisions'],
+    ['party.spec.mjs',64,'私密信息、盲跟与自由技能操作','Private results, blind calls and free skill controls'],
+    ['room.spec.mjs',348,'桌沿、手腕、布局、扣款、灯光与赢家高亮','Rail, wrist contact, layout, payments, lights and winner highlights'],
+    ['ambience.spec.mjs',354,'邮轮、热气、雨、窗灯和宠物的像素检测','Pixel checks for ferry, steam, rain, lights and pets'],
+    ['cafe.spec.mjs',210,'慢速图片传输、首页场景、移动端与减少动效','Slow image transfer, home scene, mobile entry and reduced motion']
   ]],
-  ['Art & tools','#ffa889','tools',[
-    ['prepare-unified-scene.ps1',810,'Build cafe textures, masks and scene metadata'],
-    ['prepare-characters.ps1',337,'Prepare the character atlas'],
-    ['prepare-pet-assets.ps1',311,'Prepare pet sprite assets'],
-    ['cut-chroma.ps1',123,'Remove green backgrounds from artwork'],
-    ['prepare-round-table.mjs',78,'Generate the projected table PNG'],
-    ['prepare-seated-cast.mjs',75,'Build seated character images and metadata'],
-    ['capture-room.mjs',147,'Capture real gameplay screenshots and video'],
-    ['capture-scene.mjs',133,'Capture cafe motion previews'],
-    ['inspect-scene.mjs',98,'Inspect scene assets and animation'],
-    ['preview-table.mjs',63,'Render fixed hands at multiple viewport sizes']
+  [['美术工具','Art & tools'],'#ffa889','tools',[
+    ['prepare-unified-scene.ps1',810,'生成咖啡馆纹理、遮罩与场景数据','Build café textures, masks and scene metadata'],
+    ['prepare-characters.ps1',337,'制作角色图集','Prepare the character atlas'],
+    ['prepare-pet-assets.ps1',311,'制作宠物精灵图','Prepare pet sprites'],
+    ['cut-chroma.ps1',123,'去除美术原图的绿色背景','Remove green backgrounds from artwork'],
+    ['prepare-round-table.mjs',78,'生成透视圆桌图片','Generate the projected table PNG'],
+    ['prepare-seated-cast.mjs',75,'生成入座角色图与坐标','Build seated character images and metadata'],
+    ['capture-room.mjs',147,'截取实机牌局画面与视频','Capture gameplay screenshots and video'],
+    ['capture-scene.mjs',133,'录制咖啡馆动画预览','Capture café motion previews'],
+    ['inspect-scene.mjs',98,'检查场景素材与动画效果','Inspect scene assets and animation'],
+    ['preview-table.mjs',59,'在不同窗口尺寸预览固定牌面','Render fixed hands at multiple viewport sizes']
   ]],
-  ['Earlier scenes','#97a6ae','public',[
-    ['cafe-scene.mjs',290,'Earlier cafe renderer, outside the current entry graph'],
-    ['city-ambience.mjs',104,'Earlier ambience module, also referenced by a test']
+  [['旧版场景','Earlier scenes'],'#97a6ae','public',[
+    ['cafe-scene.mjs',290,'早期咖啡馆渲染器，当前入口不加载','Earlier café renderer, not loaded by the current entry point'],
+    ['city-ambience.mjs',104,'旧版环境动画，仍被测试引用','Earlier ambience module, still used by a test']
   ]],
-  ['Archive','#647a87','art-source/archive',[
-    ['room-layout-v12.mjs',202,'V12 seating layout snapshot'],
-    ['room-scene-v12.mjs',301,'V12 scene snapshot'],
-    ['room-v12.css',287,'V12 room styles']
+  [['历史归档','Archive'],'#829bae','art-source/archive',[
+    ['room-layout-v12.mjs',202,'第 12 版座位布局快照','V12 seating layout snapshot'],
+    ['room-scene-v12.mjs',301,'第 12 版牌桌场景快照','V12 scene snapshot'],
+    ['room-v12.css',287,'第 12 版牌桌样式','V12 room styles']
   ]]
 ];
-const files=sections.flatMap(([area,color,folder,entries],group)=>entries.map(([name,lines,detail])=>{
-  const path=['server.mjs','playwright.config.mjs'].includes(name)?name:folder+'/'+name;
-  return {area,color,path,lines,detail,group};
-}));
-const byId=id=>document.getElementById(id);
-const sum=rows=>rows.reduce((n,f)=>n+f.lines,0);
-const num=n=>n.toLocaleString('en-US');
-const pct=(n,d)=>`${(n*100/d).toFixed(1)}%`;
-const active=files.filter(f=>f.group<3);
-const total=sum(files), live=sum(active);
-const tiles=[[num(total),`lines in ${files.length} source files`],[num(live),`runtime lines in ${active.length} files`],[pct(live,total),'of all source is runtime code']];
-byId('summary').innerHTML=tiles.map(([n,t])=>`<article><strong>${n}</strong><p>${t}</p></article>`).join('');
-const rows=[['Browser JavaScript',f=>f.group===0&&f.path.endsWith('.mjs')],['HTML + CSS',f=>f.group===0&&!f.path.endsWith('.mjs')],['Node server + rules',f=>f.group===1],['Shared modules',f=>f.group===2]];
-byId('runtime').innerHTML=rows.map(([name,test])=>{
-  const l=active.filter(test),n=sum(l),s=pct(n,live);
-  return `<div class="row" style="--c:${l[0].color}">${name}<div class="bar"><div style="width:${s}"></div></div><span class="number">${num(n)}</span><span class="number">${s}</span></div>`;
-}).join('');
-let selected=-1;
-byId('filters').innerHTML='<button data-group="-1">All</button><button data-group="-2">Runtime only</button>';
-sections.forEach(([area,color],i)=>{
-  const n=sum(files.filter(f=>f.group===i)),s=pct(n,total);
-  byId('stack').insertAdjacentHTML('beforeend',`<div style="--c:${color};flex:${n}" title="${area}: ${s}"></div>`);
-  byId('filters').insertAdjacentHTML('beforeend',`<button style="--c:${color}" data-group="${i}"><i></i>${area} · ${s}</button>`);
-});
-function show(){
-  const term=byId('query').value.trim().toLowerCase();
-  const filtered=files.filter(f=>(selected===-1||(selected===-2?f.group<3:f.group===selected))&&
-    `${f.path} ${f.detail} ${f.area}`.toLowerCase().includes(term.replaceAll('\\','/'))).sort((a,b)=>b.lines-a.lines);
-  byId('matches').textContent=`${filtered.length} files · ${num(sum(filtered))} lines · ${pct(sum(filtered),total)} of all source`;
-  byId('list').innerHTML=filtered.map(f=>`<tr style="--c:${f.color}"><td>${f.area}</td><td><a target="_blank" rel="noopener" href="../${f.path}"><code>${f.path.replaceAll('/','\\')}</code></a></td><td class="number">${num(f.lines)}</td><td>${f.detail}</td></tr>`).join('');
-  document.querySelectorAll('[data-group]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.group)===selected));
+const files = sections.flatMap(([area, color, folder, entries], group) =>
+  entries.map(([name, lines, zh, en, symbols = '']) => {
+    const path = name === 'playwright.config.mjs' ? name : `${folder}/${name}`;
+    const search = [path, ...area, zh, en, symbols].join(' ').toLowerCase();
+    return { area, color, path, name, lines, detail: [zh, en], search, group };
+  })
+);
+const sources = new Map(files.map(file => [file.name, file]));
+const byId = id => document.getElementById(id);
+const sum = rows => rows.reduce((n, file) => n + file.lines, 0);
+const num = n => n.toLocaleString('en-US');
+const pct = (n, d) => `${(n * 100 / d).toFixed(1)}%`;
+const runtime = files.filter(file => file.group < 3);
+const total = sum(files), live = sum(runtime);
+let lang = 0, selected = -1, flow = 0;
+const t = (zh, en) => lang ? en : zh;
+
+const flows = [
+  [['玩家加注','Player raise'], [
+    ['app.mjs',224,'submitAction','发送意图','Send intent',
+      '浏览器只发送操作、加注总额和 turnId，不直接改筹码。',
+      'The browser sends the action, raise-to amount and turnId. It does not change balances.'],
+    ['rooms.py',273,'Rooms.handle','核对轮次','Validate the turn',
+      'WebSocket 消息进入玩家所在房间。若 turnId 已过期，服务器拒绝操作。',
+      'The server routes the WebSocket message to the room and rejects stale turn IDs.'],
+    ['table.py',195,'PokerTable.act','扣款并推进','Pay and advance',
+      '校验加注范围。已投入 20，加注至 80 时只扣 60。progress 决定下一位或下一轮。',
+      'Check the legal range. Raising to 80 after posting 20 costs 60. Then progress advances play.'],
+    ['rooms.py',79,'Room.send_state','分座位回传','Reply per seat',
+      'view_for 按玩家隐藏私牌。浏览器收到 state 后更新余额、累计投入和扣款浮字。',
+      'view_for masks private cards for each viewer. The browser updates balances, totals and payment effects.']
+  ]],
+  [['机器人决策','Bot decisions'], [
+    ['rooms.py',153,'Rooms.schedule','安排思考时间','Schedule a turn',
+      '轮到机器人时按 bot_delay_ms 加随机延迟。同一轮的聊天或重连不会重置计时。',
+      'A bot gets a randomized delay based on bot_delay_ms. Chat and reconnects do not reset the turn.'],
+    ['rooms.py',186,'Rooms.timeout','先检查技能','Try a skill',
+      '自由技能或职业模式先尝试出招。若技能已经结束本轮行动，就不再重复下注。',
+      'In party or career mode the bot may try a skill first. A changed turn ID prevents a second action.'],
+    ['bots.py',51,'choose_bot_action','选择打法','Choose an action',
+      '根据底牌、可见公共牌、跟注代价和随机数，在弃牌、过牌、跟注、加注之间选择。修改打法从这里开始。',
+      'Edit bot strategy here. Hole cards, visible board, call price and randomness inform fold, check, call or raise.'],
+    ['table.py',195,'PokerTable.act','统一执行','Use the same rules',
+      '机器人和真人使用同一套下注校验、扣款与结算规则，随后由房间广播结果。',
+      'Bots and humans use the same bet validation, payments and settlement. The room broadcasts the result.']
+  ]],
+  [['摊牌与分池','Showdown'], [
+    ['table.py',283,'PokerTable.finish','退回多余筹码','Refund excess',
+      '退回未被跟注的金额。如果仅剩一名玩家，直接派彩，不公开其底牌。',
+      'Return uncalled chips. A lone survivor wins without revealing their hole cards.'],
+    ['poker.py',72,'distribute_pots','逐池比牌','Resolve each pot',
+      '按投入分主池与边池。evaluate_hand 选出最佳五张，双牌面或高低分池分别记录获胜组合。',
+      'Split by contribution. evaluate_hand selects the best five. Dual boards and high/low pots record distinct winning hands.'],
+    ['client-state.mjs',72,'applyTableState','读取获胜牌组','Read winning hands',
+      '客户端从服务器结果中提取赢家、牌面和五张牌。换手后清除上次的选择。',
+      'The client takes winners, boards and cards from the server result and resets selection on the next hand.'],
+    ['room-ui.mjs',27,'cardMarkup','高亮五张牌','Highlight the five',
+      'isWinningCard 区分底牌和公共牌。多组赢家可以逐手查看，乙桌由 career-ui.mjs 绘制。',
+      'isWinningCard distinguishes hole cards from the board. Cycle through winners; career-ui.mjs renders the second board.']
+  ]],
+  [['技能与职业','Skills & careers'], [
+    ['catalog.json',1,'SKILLS · CAREERS','读取定义','Read definitions',
+      '浏览器和 Python 分别读取公开的技能、职业与事件说明。这里不存放任何玩家私牌。',
+      'Both sides read public skill, career and event definitions. The catalog holds no private cards.'],
+    ['rooms.py',223,'Rooms.create','选择牌桌','Choose a table',
+      '普通桌使用 PokerTable。自由技能桌和职业桌分别继承它，不互相依赖。',
+      'Classic uses PokerTable. PartyTable and CareerTable each extend it independently.'],
+    ['party.py',99,'PartyTable.use_skill','自由技能分支','Party branch',
+      '服务端检查能量、轮次和目标。暗注期间，未跟注者只能看到下注前的余额与扣款记录。',
+      'The server checks energy, timing and targets. A secret raise masks balances and payments until revealed.'],
+    ['career_skills.py',119,'activate','职业分支','Career branch',
+      '职业桌校验 career_options 后执行技能。需要选择时，由 career.py 暂停行动并收集答案。',
+      'The career table checks career_options before activation. If a choice is needed, career.py pauses play and collects answers.']
+  ]],
+  [['夜景动画','Night scene'], [
+    ['server.py',40,'static_file','加载原画','Load the artwork',
+      'Python 提供 public 下的原画、图集与遮罩。两处背景都使用 assets/v06/scene-base.png。',
+      'Python serves images, atlases and masks from public. Both views use assets/v06/scene-base.png.'],
+    ['unified-scene.mjs',277,'UnifiedScene.draw','绘制首页','Draw the café',
+      '将完整底图绘到首页画布，再叠加窗外动效、宠物和咖啡热气。',
+      'Paint the full image on the home canvas, then add the exterior, pets and coffee steam.'],
+    ['room-scene.mjs',30,'RoomScene.mount','切换到牌桌','Mount the table',
+      '入座后挂载独立的背景画布和透明桌面，复用已解码的素材与同一个动画循环。',
+      'Mount a separate backdrop canvas and transparent table, reusing decoded assets and one animation loop.'],
+    ['unified-scene.mjs',309,'drawExterior','共用窗外动效','Share the view',
+      '两处都调用窗外绘制。city-lights.mjs 控制窗灯，sampleUnifiedFerry 计算邮轮位置。',
+      'Both canvases use this pass. city-lights.mjs controls the windows and sampleUnifiedFerry positions the ship.']
+  ]]
+];
+
+function sourceLink(name, content, className = '') {
+  const file = sources.get(name);
+  return `<a class="${className}" data-source="${name}" href="../${file.path}" target="_blank" rel="noopener"
+    title="${file.path} · ${file.detail[lang]}">${content}</a>`;
 }
-byId('filters').onclick=e=>{const b=e.target.closest('button');if(b){selected=Number(b.dataset.group);show()}};
-byId('query').oninput=show;
-show();
+
+function node(name, zh, en) {
+  return sourceLink(name, `<code>${name}</code><span>${t(zh, en)}</span>`, 'node');
+}
+
+function cluster(title, folder, color, entries) {
+  return `<section class="cluster" style="--c:${color}"><header><h3>${title}</h3><code>${folder}\\</code></header>
+    <div class="nodes">${entries.map(entry => node(...entry)).join('')}</div></section>`;
+}
+
+function bridge(outbound, protocol, inbound) {
+  return `<div class="bridge"><span>${outbound}</span><i></i><b>${protocol}</b><i></i><span>${inbound}</span></div>`;
+}
+
+function drawMap() {
+  byId('graph').innerHTML = [
+    cluster(t('浏览器界面','Browser UI'), 'public', '#79d9c0', [
+      ['app.mjs','事件与渲染','Events & rendering'],
+      ['client.mjs','联机与重连','Connection'],
+      ['client-state.mjs','客户端状态','Client state'],
+      ['room-ui.mjs','牌桌与高亮','Table & highlights'],
+      ['unified-scene.mjs','夜景动画','Night scene']
+    ]),
+    bridge('action', 'WebSocket', 'state'),
+    cluster(t('联机与调度','Room services'), 'backend', '#8fc2ff', [
+      ['__main__.py','启动服务','Startup'],
+      ['server.py','资源与连接','HTTP & sockets'],
+      ['rooms.py','房间、计时与广播','Rooms & timers'],
+      ['bots.py','机器人打牌策略','Bot strategy']
+    ]),
+    bridge('act()', 'Python', 'view_for()'),
+    cluster(t('牌局引擎','Poker engine'), 'backend', '#d6a4e7', [
+      ['table.py','普通德扑与状态机','Classic rules'],
+      ['poker.py','牌型与分池','Hands & pots'],
+      ['party.py','自由技能','Free skills'],
+      ['career.py','职业赛程','Career matches'],
+      ['career_skills.py','职业技能','Career skills']
+    ])
+  ].join('');
+  byId('shared').innerHTML = node('model.mjs','前端读取','Browser reader')
+    + `<b><i>←</i> ${t('提供','feeds')}</b>` + node('catalog.json','共享公开数据','Shared definitions')
+    + `<b>${t('提供','feeds')} <i>→</i></b>` + node('catalog.py','后端读取','Python reader');
+}
+
+function showFlow() {
+  const steps = flows[flow][1];
+  const names = new Set(steps.map(step => step[0]));
+  document.querySelectorAll('.node').forEach(link => link.classList.toggle('active', names.has(link.dataset.source)));
+  document.querySelectorAll('[data-flow]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.flow) === flow));
+  byId('steps').innerHTML = steps.map(([name, line, symbol, zh, en, detailZh, detailEn], i) =>
+    `<li class="step" style="--c:${sources.get(name).color}">
+      <div><span class="index">0${i+1}</span><code>${symbol}</code></div>
+      <h3>${t(zh, en)}</h3><p>${t(detailZh, detailEn)}</p>
+      ${sourceLink(name, `${name}:${line} ↗`)}
+    </li>`).join('');
+}
+
+function showStats() {
+  const tiles = [
+    [num(total), t(`行 · ${files.length} 个文件`, `lines in ${files.length} files`)],
+    [num(live), t(`行 · ${runtime.length} 个运行时文件`, `lines in ${runtime.length} runtime files`)],
+    [pct(live, total), t('运行时代码占比', 'of lines used at runtime')]
+  ];
+  byId('summary').innerHTML = tiles.map(([n, label]) => `<span><strong>${n}</strong>${label}</span>`).join('');
+  const rows = [
+    [t('浏览器 JavaScript','Browser JavaScript'), f => f.group === 0 && f.path.endsWith('.mjs')],
+    ['HTML + CSS', f => f.group === 0 && !f.path.endsWith('.mjs')],
+    [t('Python 服务与规则','Python server & rules'), f => f.group === 1],
+    [t('共享数据','Shared data'), f => f.group === 2]
+  ];
+  byId('runtime').innerHTML = rows.map(([name, test]) => {
+    const items = runtime.filter(test), n = sum(items), share = pct(n, live);
+    return `<div class="row" style="--c:${items[0].color}">${name}<div class="bar"><div style="width:${share}"></div></div><span class="number">${num(n)}</span><span class="number">${share}</span></div>`;
+  }).join('');
+}
+
+function buildFilters() {
+  byId('stack').replaceChildren();
+  byId('filters').innerHTML = `<button data-group="-1">${t('全部','All')}</button><button data-group="-2">${t('仅运行时','Runtime only')}</button>`;
+  sections.forEach(([area, color], i) => {
+    const n = sum(files.filter(f => f.group === i)), share = pct(n, total);
+    byId('stack').insertAdjacentHTML('beforeend', `<div style="--c:${color};flex:${n}" title="${area[lang]}: ${share}"></div>`);
+    byId('filters').insertAdjacentHTML('beforeend', `<button style="--c:${color}" data-group="${i}"><i></i>${area[lang]} · ${share}</button>`);
+  });
+}
+
+function showFiles() {
+  const term = byId('query').value.trim().toLowerCase().replaceAll('\\','/');
+  const filtered = files.filter(f => (selected === -1 || (selected === -2 ? f.group < 3 : f.group === selected))
+    && f.search.includes(term)).sort((a,b) => b.lines - a.lines);
+  const n = sum(filtered);
+  byId('matches').textContent = filtered.length
+    ? t(`${filtered.length} 个文件 · ${num(n)} 行 · 占全部 ${pct(n,total)}`,
+        `${filtered.length} files · ${num(n)} lines · ${pct(n,total)} of all lines`)
+    : t('没有匹配的文件，请更换关键词或筛选条件。','No matching files. Try a different search or filter.');
+  byId('list').innerHTML = filtered.map(f => `<tr style="--c:${f.color}">
+    <td>${f.area[lang]}</td><td>${sourceLink(f.name, `<code>${f.path.replaceAll('/','\\')}</code>`)}</td>
+    <td class="number" data-unit="${t('行','lines')}">${num(f.lines)}</td><td>${f.detail[lang]}</td></tr>`).join('');
+  document.querySelectorAll('[data-group]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.group) === selected));
+}
+
+function render() {
+  lang = location.hash === '#en' ? 1 : 0;
+  document.documentElement.lang = t('zh-CN','en');
+  document.title = t('像素牌友会 · 代码导图','Pixel Poker Club · Code map');
+  document.querySelectorAll('.languages a').forEach(link =>
+    link.setAttribute('aria-current', link.hash === t('#zh','#en')));
+  const labels = {
+    title: ['代码导图','Code map'],
+    jump: [`查找 ${files.length} 个源文件 ↓`,`Explore ${files.length} source files ↓`],
+    intro: ['浏览器绘制牌桌、发送操作。Python 管理牌局、机器人与筹码，通过 WebSocket 向每个座位发回各自可见的状态。',
+            'The browser draws the table and sends actions. Python manages play, bots and chips, sending each seat its own view over WebSocket.'],
+    architecture: ['模块关系','Architecture'],
+    hint: ['点击文件名打开源码。彩色边框标出下方流程涉及的主要文件。','Open a file by name. Outlines show key files in the selected flow.'],
+    trace: ['跟踪一次操作','Trace a flow'],
+    counts: ['代码分布','Code distribution'],
+    scale: ['各条形表示该类文件占运行时总行数的比例。共享数据只计算一次。','Bars show each category’s share of runtime lines. Shared data counts once.'],
+    directory: ['源码索引','Source index'],
+    find: ['可同时搜索中英文说明、路径和主要函数名。','Search both languages, paths and key function names.'],
+    area: ['分类','Area'], file: ['源文件','Source file'], lines: ['行数','Lines'], detail: ['主要职责','Responsibility'],
+    note: ['2026-12-18 静态快照 · 行数包含空行和注释，不代表复杂度。统计不含依赖、报告、文档、清单、图片和生成的美术数据。',
+           'Snapshot · 18 Dec 2026. Line counts include blank lines and comments. They do not measure complexity. Dependencies, reports, docs, manifests, images and generated art data are excluded.']
+  };
+  for (const [id, text] of Object.entries(labels)) byId(id).textContent = text[lang];
+  byId('query').placeholder = t('试试：机器人、边池、邮轮、choose_bot_action','Try bots, side pots, ferry or choose_bot_action');
+  byId('query').setAttribute('aria-label', t('搜索源码','Search source files'));
+  byId('flows').innerHTML = flows.map(([label], i) => `<button data-flow="${i}">${label[lang]}</button>`).join('');
+  drawMap();
+  showFlow();
+  showStats();
+  buildFilters();
+  showFiles();
+}
+
+byId('flows').onclick = event => {
+  const button = event.target.closest('button');
+  if (button) { flow = Number(button.dataset.flow); showFlow(); }
+};
+byId('filters').onclick = event => {
+  const button = event.target.closest('button');
+  if (button) { selected = Number(button.dataset.group); showFiles(); }
+};
+byId('jump').onclick = () => {
+  byId('files').scrollIntoView();
+  byId('query').focus({ preventScroll: true });
+};
+byId('query').oninput = showFiles;
+window.addEventListener('hashchange', render);
+render();
 </script>
+</body>
 </html>

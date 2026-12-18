@@ -4,9 +4,6 @@ import {
   TABLE, ROOM_HEIGHT, seatLayout, boardLayout,
 } from '../public/room-layout.mjs';
 import { chipStacks } from '../public/chips.mjs';
-import { drawHint } from '../public/shared.mjs';
-
-const cards = text => text.split(' ').map(token => 'cdhs'.indexOf(token[1]) * 13 + '23456789TJQKA'.indexOf(token[0]));
 
   test('players occupy the lower half in clockwise order, with no house seat', () => {
     const { width, cx, cy, rx, ry } = TABLE;
@@ -47,14 +44,4 @@ test('chip piles grow with the amount but stay within the canvas', () => {
     // Taller stacks are in the middle of the pile.
     assert.ok(stacks[Math.floor((stacks.length - 1) / 2)].count >= stacks.at(-1).count);
   }
-});
-
-test('draw hints name flush and straight draws only while cards are to come', () => {
-  assert.equal(drawHint(cards('Ah Kh'), cards('2h 7h 9c')), '同花听牌');
-  assert.equal(drawHint(cards('9s Tc'), cards('Jd Qh 2c')), '两头顺听牌');
-  assert.equal(drawHint(cards('9s Jc'), cards('Td Kh 2c')), '卡顺听牌');
-  assert.equal(drawHint(cards('Ah 2c'), cards('3d 4h Kc')), '卡顺听牌', 'A-2-3-4 can only be completed by a five');
-  assert.equal(drawHint(cards('9s Tc'), cards('Jd Qh Kc')), '', 'a made straight is not a draw');
-  assert.equal(drawHint(cards('Ah Kh'), cards('2h 7h 9c 3d 4s')), '', 'no draws on the river');
-  assert.equal(drawHint([null, null], cards('2h 7h 9c')), '', 'hidden cards have no hint');
 });

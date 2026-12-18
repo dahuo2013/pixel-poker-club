@@ -52,5 +52,5 @@ export function seatLayout(index, opponents) {
 }
 
 export function boardLayout() {
-  return { board: project([640, 611]), pot: project([640, 579]), result: project([640, 205]) };
+  return { board: project([640, 611]), pot: project([640, 579]), result: project([640, 148]) };
 }
