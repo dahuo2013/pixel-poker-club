@@ -1,4 +1,4 @@
-import { BOT_LEVELS, sanitizeAvatar, sanitizeName } from './model.mjs';
+import { BOT_LEVELS, roleOf, sanitizeAvatar, sanitizeName } from './model.mjs';
 
 export const readStored = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -46,7 +46,8 @@ function roomState() {
     actionDeadline: null, nextHandAt: null, clockOffset: 0, raiseTo: 0, pendingAction: false,
     chatDraft: '', socialTab: 'chat', socialOpen: false,
     coachHint: false, reviewOpen: false, reviewIndex: 0, decisionIndex: 0,
-    roster: false, careerOpen: false, viewFinalHand: false,
+    roster: false, careerOpen: false, viewFinalHand: false, careerDemo: 'idle',
+    casts: new Map(), resultAt: null,
   };
 }
 
@@ -95,6 +96,21 @@ export function applyTableState(state, message, now) {
     state.reviewOpen = false;
     state.focusHand = -1;
     state.viewFinalHand = false;
+    state.casts = new Map();
+    state.resultAt = null;
+  } else {
+    // Only animate transitions seen in this tab. An initial/reconnected snapshot is not a new cast.
+    if (message.table.result && !state.table.result) state.resultAt = now;
+    if (message.table.career) {
+      for (const p of message.table.players) {
+        if (!p.role || !p.effect || p.effect.until <= message.serverTime || state.casts.has(p.id)) continue;
+        const previous = state.table.players.find(old => old.id === p.id);
+        if (!previous || previous.effect?.until === p.effect.until) continue;
+        // Both names come from the same public catalog; never infer a cast from a private menu.
+        const mode = p.effect.text === roleOf(p.role)?.ultimate ? 'ultimate' : 'basic';
+        state.casts.set(p.id, { mode, at: now, questionKey: message.table.career.question?.key });
+      }
+    }
   }
   if (oldTurn !== message.table.turnId) {
     state.careerOpen = false;
@@ -121,6 +137,11 @@ export function applyTableState(state, message, now) {
     : legal?.minRaiseTo || 0;
   if (oldPhase && oldPhase !== state.table.phase) return state.table.phase === 'showdown' ? 'win' : 'tick';
   if (oldTurn !== state.table.turnId && state.table.toAct === state.playerId) return 'tick';
+}
+
+export function handOutcome(table, player) {
+  if (!table.result || !player.inHand || player.departed) return null;
+  return table.result.winners.some(winner => winner.id === player.id) ? 'win' : 'loss';
 }
 
 function winningHands(result) {

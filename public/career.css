@@ -28,45 +28,128 @@
 .night-panel h2 { color: var(--accent); font-size: 24px; }
 .night-panel small { color: #c5a58d; font-size: 12px; letter-spacing: .08em; }
 .night-panel .night-primary { background: #f4b95a; color: #291d15; box-shadow: inset 0 -4px #bc782e; }
-.roster { width: min(920px,96vw); }
+.roster { width: min(1120px,96vw); }
+.roster header h2 { color: #ffdb96; }
 .roster header > div:nth-child(2) { margin-left: auto; color: #ddc2a6; text-align: right; font-size: 13px; }
-.career-columns { display: grid; grid-template-columns: 1.18fr 1fr; gap: 20px; margin: 18px 0; }
-.career-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
-.career-grid section { display: grid; gap: 7px; grid-template-rows: auto repeat(4,1fr); }
-.career-grid h3 { text-align: center; color: var(--accent); font-size: 14px; }
-.career-grid button { text-align: left; padding: 8px; background: #160f19aa; }
-.career-grid button small { float: right; color: inherit; font-size: .78em; }
-.role-sheet .role-plan { border-top: 1px solid #684650; padding-top: 8px; color: #e7b986; font-size: 12px; }
-.night-token .role-status { color: #ebce98; }
+.role-sheet { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 12px 18px; margin: 14px 0; }
+.career-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); grid-template-rows: 1fr 1fr; gap: 8px; }
+.roster .career-grid button {
+  --strip: 2.1em;
+  position: relative; overflow: hidden; display: flex; align-items: end; justify-content: center;
+  padding: 0; white-space: nowrap; border: 1px solid #624553; border-radius: 5px; color: #f4dccc;
+  background: radial-gradient(ellipse at 50% 93%, color-mix(in srgb,var(--tint) 58%,transparent),transparent 80%), #170f1e;
+}
+.career-grid canvas {
+  position: absolute; bottom: var(--strip); width: 118%; height: calc(100% - var(--strip) - 12px);
+  object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 6px #0d0813);
+}
+.career-grid i { position: absolute; top: 20%; font: 2em var(--pixel-font); color: var(--accent); }
+.career-grid button small { position: absolute; top: 3px; left: 4px; color: var(--accent); font-size: .8em; z-index: 1; text-shadow: 1px 1px #100916; }
+.career-grid button span { width: 100%; line-height: var(--strip); background: #130e19e0; border-top: 1px solid #ffffff29; }
+.career-grid button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--tint), 0 0 14px color-mix(in srgb,var(--tint) 40%,transparent); }
+.career-grid button[aria-pressed="true"] span, .role-demos button[aria-pressed="true"] {
+  background: var(--accent); color: #261729; border-color: var(--accent); box-shadow: inset 0 -3px #0002;
+}
+.roster canvas, .night-hud canvas { image-rendering: pixelated; pointer-events: none; }
+.role-showcase {
+  position: relative; min-width: 0; overflow: hidden; border: 1px solid color-mix(in srgb,var(--tint) 65%,#69535d); border-radius: 5px;
+  background: radial-gradient(ellipse at 50% 88%,color-mix(in srgb,var(--tint) 68%,transparent),transparent 70%),
+    repeating-linear-gradient(115deg,transparent 0 16px,#ffffff04 16px 18px), #120e1d;
+}
+.role-top { padding: 10px 14px 0; line-height: 1.25; }
+.role-top small { color: var(--accent); }
+.role-top button { margin-left: auto; padding: 4px 7px; font-size: 12px; background: #170e1caa; border-color: #ffffff40; }
+.role-top i { font-style: normal; }
+.role-motto { display: block; padding: 3px 14px 0; color: #e7cdbd; font-size: .95em; }
+.role-stage { height: clamp(198px,34dvh,290px); position: relative; }
+.role-stage::before {
+  content: ""; position: absolute; inset: 0; opacity: .65;
+  background: radial-gradient(circle,var(--accent) 1px,transparent 2px) 15px 4px / 97px 83px,
+    radial-gradient(circle,var(--tint) 1px,transparent 2px) 0 0 / 77px 65px;
+}
+.role-stage canvas { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.role-showcase:has(.role-top [aria-pressed="true"]) [data-pose="idle"] {
+  transform-origin: center bottom; animation: portrait-breathe 3.6s steps(2,jump-none) infinite;
+}
+@keyframes portrait-breathe { 50% { scale: 1 1.014; } }
+.role-demos { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; padding: 7px; background: #17111f; border-top: 2px solid var(--tint); }
+.role-demos button { padding: 5px 0; border-color: #60475b; background: #342338; white-space: nowrap; }
+.role-rules { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.role-rules p { padding: 9px 14px; background: #120e15a6; border-left: 3px solid var(--tint); font-size: 14px; color: #e6d6c6; }
+.role-rules b { display: block; color: var(--accent); font-size: 16px; margin-bottom: 3px; }
+.role-rules small { margin-left: .6em; font-weight: normal; }
+.role-sheet .role-plan { grid-column: 1 / -1; color: #e7b986; font-size: 12px; }
+.career-badge .role-status { color: #ebce98; }
 .room-seat .skill-effect {
   transform: translate(-50%, -110%); width: max-content; padding: 4px 7px; background: #402050;
   color: #ffe0a0; border: 1px solid #d198f5; font: clamp(10px, 1vw, 16px) var(--pixel-font);
   z-index: 4; animation: emote-pop .25s steps(4);
 }
-.career-grid i { color: var(--accent); font-style: normal; display: inline-block; width: 24px; }
-.career-grid button[aria-pressed="true"] { color: #271626; background: var(--accent); box-shadow: inset 0 -4px #0003; }
-.career-grid button[aria-pressed="true"] i { color: inherit; }
-.role-sheet { background: #120e15a6; border: 1px solid #694950; border-radius: 5px; padding: 12px 16px; }
-.role-top { background: radial-gradient(ellipse at 25% 100%,#583a47,transparent 64%); border-bottom: 1px solid #684650; }
-.career-portrait { width: 82px; height: 82px; object-fit: contain; object-position: bottom; image-rendering: pixelated; }
-.role-sheet p { font-size: 14px; color: #dfc9b8; margin-top: 10px; }
-.role-sheet b { display: block; color: var(--accent); font-size: 16px; }
 .night-panel footer { justify-content: flex-end; }
 .night-panel footer label { margin-right: auto; color: #e2baa1; }
 .night-panel select { max-width: 40vw; }
-.night-token, .night-feed {
+.career-badge, .night-feed {
   position: fixed; z-index: 14; top: max(77px,12%); left: 1%; text-align: left; color: #ffd790;
   border: 1px solid var(--accent); padding: 7px 10px; border-radius: 5px; background: #1e141def;
-  font: clamp(11px,1.2vw,17px)/1.35 var(--pixel-font);
+  font: clamp(11px,1.2vw,17px)/1.35 var(--pixel-font); pointer-events: none;
 }
-.night-token b, .night-token span, .night-token strong { display: block; }
-.night-token b { color: var(--accent); }
-.night-token span { font-size: .85em; }
-.night-token strong { color: #91efd3; }
-.night-feed { left: 50%; top: max(46px,8%); text-align: center; transform: translateX(-50%); max-width: 54%; pointer-events: none; }
-.night-feed:empty { display: none; }
+.career-badge { display: flex; align-items: center; gap: 6px; }
+.token-actor {
+  width: clamp(92px,12vw,184px); margin: -14px max(-36px,-2.4vw) -7px; align-self: end;
+  mask-image: linear-gradient(90deg,transparent 5%,#000 25% 75%,transparent 95%);
+}
+.career-badge > div { position: relative; text-shadow: 1px 1px 2px #110815; }
+.career-badge b, .career-badge span, .career-badge strong { display: block; }
+.career-badge b { color: var(--accent); }
+.career-badge span { font-size: .85em; }
+.career-badge .role-prize, .night-skills .role-purse { color: #ffda82; }
+.night-skills .role-purse { padding: 6px 9px; background: #4b301c; border-left: 3px solid #edb159; font-size: .9em; }
+.night-feed { left: 50%; top: max(46px,8%); text-align: center; transform: translateX(-50%); max-width: 54%; }
+.night-feed:not(:has(> *)) { display: none; }
 .night-feed b, .night-feed em, .night-feed span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .night-feed em { color: #9ff5d9; font-style: normal; }
+
+/* Keep the skill shortcut above the betting row, in the gap beyond the rightmost hand. */
+.room-view:has(.night-hud) { --skill-width: clamp(36px,6.1vw,94px); }
+.night-token {
+  --tone: #493553; position: fixed; z-index: 14; right: max(4px,.5vw); bottom: calc(clamp(32px,5.5vh,47px) + 14px);
+  width: var(--skill-width); min-height: clamp(36px,7.5vh,58px); padding: 3px 0; gap: 3px;
+  border: 2px solid #b99bc8; color: #fae9ff; font-size: clamp(10px,1.35vw,20px); letter-spacing: 0;
+}
+.night-token small { font-size: clamp(9px,1vw,14px); color: #ffe097; }
+.night-token.ready { --tone: #873da0; border-color: #ffda80; box-shadow: inset 0 -4px #490f58, 0 3px #190f21, 0 0 12px #ffb44899; }
+.night-token.ready::after { content: "✦"; position: absolute; top: -.4em; left: -.25em; color: #ffe877; text-shadow: 1px 1px #432150; }
+.room-immersive .room-view:has(.night-hud) #raise-tools {
+  right: calc(var(--skill-width) + 8px); width: max(224px,100% - var(--skill-width) - 8px);
+}
+@media (min-height: 611px) and (min-width: 761px) {
+  .room-immersive .room-view:has(.night-hud) .your-turn-label { margin-right: calc(var(--skill-width) + 8px); }
+}
+.skill-cover { place-items: end; padding: 2dvh 1vw; }
+.night-skills { width: min(500px,96vw); padding: 16px; }
+.night-skills header h2 { font-size: clamp(16px,1.6vw,20px); white-space: nowrap; }
+.night-skills header small { font-size: 11px; letter-spacing: 0; }
+.night-skills .night-actions { justify-content: flex-end; }
+.cast-cut {
+  position: fixed; top: max(36px,6%); left: 52%; z-index: 13; height: min(30dvh,290px); width: min(56vw,800px);
+  display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: var(--reveal);
+  transform: translateX(calc(-50% - (1 - var(--reveal)) * 18%));
+  color: var(--accent); text-shadow: 2px 3px #160c1c;
+}
+.cast-cut::before {
+  content: ""; position: absolute; inset: 29% 0 12%; z-index: -1; transform: skew(-18deg,-3deg);
+  background: linear-gradient(95deg,transparent 3%,var(--tint) 25%,#180e24f5 59%,#180e24e3 89%,transparent),
+    repeating-linear-gradient(#ffffff2e 0 3px,transparent 3px 7px);
+  border-block: 3px solid var(--accent); box-shadow: 0 6px var(--tint), 0 -6px var(--tint);
+}
+.cut-actor { height: 100%; max-width: 65%; object-fit: contain; margin: 0 -6% 0 -12%; }
+.cast-cut > div { transform: rotate(-3deg); max-width: 46%; }
+.cast-cut span { display: block; font-size: clamp(11px,1.3vw,21px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cast-cut b { display: block; font-size: clamp(20px,min(3.5vw,6vh),52px); line-height: 1.12; color: #fffbde; text-shadow: 2px 3px #160c1c, 4px 4px var(--tint); }
+.cast-cut:not([hidden]) ~ .night-feed { right: 1%; left: auto; transform: none; max-width: 20%; }
+.night-choice h2 { flex: 1; }
+.choice-actor { height: min(18dvh,142px); margin: -6px -3%; }
+.last-actor { display: block; height: min(21dvh,190px); margin: auto; }
 .night-card {
   display: inline-block; background: #fff7e7; color: #211b29; font: bold 1.15em/1.5 var(--pixel-font);
   margin: 2px; padding: 0 4px; border-radius: 3px; box-shadow: 0 2px #0006;
@@ -107,32 +190,101 @@
 .night-result b { float: right; color: #a6efcf; }
 .night-result button { margin-top: 12px; }
 .room-stage .career-tag { color: #efd6ff; font-size: .88em; }
+/* The transparent margins of the FX canvas extend into adjacent seats. Only the body is clickable. */
+.room-stage .room-figure:has([data-actor]) { pointer-events: none; }
+.room-figure:has([data-actor])::after { content: ""; position: absolute; inset: 27% 27% 0; pointer-events: auto; }
 .room-stage .six-board .playing-card { width: calc(var(--u) * 57); }
 .room-stage:has(.career-tag) .skill-effect { transform: translate(-50%,-140%); }
+.room-stage[data-phase="showdown"]:has(.career-tag) :is(.seat-tag,.skill-effect) { translate: 0 calc(var(--u) * -46); }
+@media (max-width: 980px) {
+  .room-immersive .room-view:has(.night-hud) .idle-dock:has(.next-countdown) { flex-wrap: nowrap; gap: 4px; }
+  .room-view:has(.night-hud) .idle-dock:has(.next-countdown) .dock-message { display: none; }
+  .room-view:has(.night-hud) .idle-dock button { padding-inline: 6px; white-space: nowrap; }
+  .room-view:has(.night-hud) .next-countdown { font-size: 10px; }
+  .room-view:has(.night-hud) .next-countdown b { font-size: 14px; margin-right: 1px; }
+}
+@media (min-height: 611px) {
+  .room-view:has(.result-banner) .token-actor { width: min(18vw,28dvh,260px); margin-inline: -3vw; }
+}
+@media (min-width: 881px) and (max-height: 700px) {
+  .role-sheet { margin: 8px 0; gap: 7px 14px; }
+  .role-stage { height: 30dvh; }
+}
 @media (max-height: 610px), (max-width: 880px) {
   .night-panel { padding: 12px; font-size: 12px; }
   .night-panel h2 { font-size: 17px; }
   .night-panel small, .roster header > div:nth-child(2) { font-size: 10px; }
   .night-panel button, .night-panel select { padding: 5px 7px; }
-  .career-columns { margin: 7px 0; gap: 8px; }
-  .career-grid, .career-grid section { gap: 4px; }
-  .career-grid i { width: 15px; }
+  .role-sheet { margin: 7px 0; gap: 7px; }
+  .career-grid { gap: 4px; }
   .career-grid button small { font-size: 9px; letter-spacing: 0; }
-  .career-grid h3, .role-sheet b { font-size: 13px; }
-  .role-sheet { padding: 6px 9px; }
-  .role-sheet p { font-size: 12px; margin-top: 5px; }
-  .career-portrait { width: 52px; height: 52px; }
+  .role-top { padding: 6px 7px 0; gap: 6px; }
+  .role-top button { padding: 3px 4px; font-size: 10px; }
+  .role-motto { padding-left: 7px; }
+  .role-stage { height: clamp(120px,31dvh,210px); }
+  .role-demos { gap: 3px; padding: 4px; }
+  .role-demos button { padding: 4px 0; }
+  .role-rules { gap: 5px; }
+  .role-rules b { font-size: 13px; }
+  .role-rules p { padding: 6px 8px; font-size: 12px; }
+  .role-sheet .role-plan { font-size: 10px; }
   .night-feed { top: 64px; max-width: 52vw; padding: 3px 6px; }
-  .night-token { padding: 5px; }
+  .career-badge { padding: 5px; }
+  .token-actor { margin: -5px -12px; }
   .night-skills article { margin-top: 5px; padding: 6px; }
   .night-skills p, .night-context { margin: 4px 0; }
 }
 @media (max-width: 720px) {
-  .career-grid i { display: none; }
-  .career-grid h3 { font-size: 11px; }
-  .night-token .role-status { max-width: 130px; }
+  .career-grid button { font-size: 11px; }
+  .career-badge .role-status { max-width: 130px; }
 }
 @media (max-width: 559px) {
-  .career-columns { grid-template-columns: 1fr; }
+  .roster header { gap: 5px; line-height: 1.2; }
+  .roster header small { display: none; }
+  .roster header h2 { font-size: 16px; white-space: nowrap; }
+  .role-sheet, .role-rules { grid-template-columns: minmax(0,1fr); }
+  .career-grid { height: clamp(142px,23dvh,210px); }
+  .role-stage { height: min(25dvh,54vw); }
   .night-panel footer { flex-wrap: wrap; gap: 6px; }
+  .roster footer label { font-size: 0; }
+  .roster footer select { max-width: 37vw; font-size: 12px; }
+}
+@media (max-width: 559px) and (max-height: 800px) {
+  .roster { line-height: 1.22; }
+  .role-motto { display: none; }
+  .role-sheet { gap: 4px; margin-block: 4px; }
+  .role-stage { height: 21dvh; }
+  .role-rules p { padding: 4px 6px; font-size: 11px; }
+}
+@media (orientation: landscape) and (max-height: 475px) {
+  .roster { padding: 8px 10px; line-height: 1.2; outline-offset: -5px; }
+  .roster header small, .role-motto { display: none; }
+  .role-sheet { margin-block: 4px; gap: 4px 7px; }
+  .role-top { padding-top: 2px; }
+  .role-top h2 { font-size: 15px; }
+  .role-stage { height: clamp(72px,100dvh - 248px,164px); }
+  .role-demos { padding: 3px; }
+  .role-demos button { padding-block: 3px; }
+  .role-rules p { padding: 4px 6px; font-size: 11px; }
+  .role-rules b { font-size: 12px; margin: 0; }
+  .roster .career-grid button { --strip: 1.65em; }
+  .career-grid button small { top: 1px; left: 2px; }
+  .roster footer { gap: 4px; }
+  .roster footer label { white-space: nowrap; }
+  .room-immersive .room-view:has(.night-token) .room-social:not(.open) .social-toggle { width: auto; white-space: nowrap; }
+  .career-badge { top: 67px; gap: 3px; padding: 3px 5px; font-size: 10px; line-height: 1.1; }
+  .token-actor { width: 70px; margin: -6px -14px -3px; }
+  .career-badge .role-status { max-width: 113px; }
+  .night-feed { left: 55%; max-width: 43vw; }
+  .cast-cut { height: calc(37dvh - 36px); }
+  .night-skills { padding: 9px 12px; line-height: 1.22; }
+  .night-skills header button { padding: 0 7px; font-size: 20px; }
+  .night-skills article { padding: 5px 7px; }
+  .night-skills p { margin-block: 3px; }
+  .night-skills .night-actions button { min-height: 30px; }
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  .room-immersive .room-stage .seat-tag:has(.career-tag) > span:not(.turn-bubble) { padding-block: 0; }
+  .room-stage[data-phase="showdown"]:has(.career-tag) :is(.seat-tag,.skill-effect) { translate: 0 calc(var(--u) * -24); }
+  .room-view:has(.result-banner) .career-badge .role-status { display: none; }
 }

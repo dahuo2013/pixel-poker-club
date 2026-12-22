@@ -9,6 +9,8 @@ import { renderRoom, paintRoomDetails, backdropPicker } from './room-ui.mjs';
 import { bindTableControls, tick } from './table-controls.mjs';
 import { loadCharacterAtlas } from './characters.mjs';
 import { roster } from './career-ui.mjs';
+import { loadCareerArt } from './career-art.mjs';
+import { bindCareerScene } from './career-scene.mjs';
 import { lessonPicker } from './coach-ui.mjs';
 import { renderAvatar } from './pixel.mjs';
 import { UnifiedScene } from './unified-scene.mjs';
@@ -62,6 +64,12 @@ function returnHome() {
   render();
 }
 
+function openCareerPreview() {
+  if (location.hash !== '#careers' || !state.careerEnabled || state.room) return;
+  state.roster = true;
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
 function onMessage(message) {
   if (message.type === 'welcome') {
     state.lanHosts = message.lanHosts ?? [];
@@ -80,6 +88,7 @@ function onMessage(message) {
     if (requested && requested !== message.roomCode) {
       send('join', { code: requested });
     } else if (!message.roomCode) {
+      openCareerPreview();
       if (state.room) returnHome();
       else render();
     }
@@ -136,16 +145,17 @@ function saveProfile(profile) {
 }
 
 function updateSceneControls() {
-  const control = $('[data-action="toggle-scene-motion"]');
-  if (!control) return;
-  control.setAttribute('aria-pressed', String(!cafe.paused));
-  control.querySelector('[data-motion-label]').textContent = cafe.paused ? '播放动效' : '暂停动效';
-  control.querySelector('[data-motion-icon]').textContent = cafe.paused ? '▷' : 'Ⅱ';
+  for (const control of document.querySelectorAll('[data-action="toggle-scene-motion"]')) {
+    control.setAttribute('aria-pressed', String(!cafe.paused));
+    control.querySelector('[data-motion-label]').textContent = cafe.paused ? '播放动效' : '暂停动效';
+    control.querySelector('[data-motion-icon]').textContent = cafe.paused ? '▷' : 'Ⅱ';
+  }
 }
 
 const rotatePhone = matchMedia('(orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 760px)');
 let pendingPractice = false;
 let roomScene = null;
+let careerArt;
 
 function mountRoomScene() {
   const stage = $('.room-stage');
@@ -163,6 +173,13 @@ function rotationNotice() {
 }
 
 function render() {
+  cafe.overlay = null;
+  if (state.roster || state.table?.career) {
+    // The gallery and career tables can render with the normal cast while the new art decodes.
+    careerArt ??= loadCareerArt().then(() => {
+      if (state.roster || state.table?.career) render();
+    }, error => console.error('Career art could not load:', error));
+  }
   const active = document.activeElement;
   const focusId = active?.id;
   const selection = active instanceof HTMLInputElement && active.type === 'text' ? active.selectionStart : null;
@@ -182,7 +199,11 @@ function render() {
   // Posed characters are painted already lit by the lamp; only custom avatars get the extra shading pass.
   document.querySelectorAll('.room-figure.is-custom').forEach(figure => shadeSeatedFigure(figure.firstElementChild, figure.dataset.side, 3));
   placeForearms($('#app'));
-  if (!state.room) updateSceneControls();
+  if (state.roster || state.table?.career) {
+    cafe.overlay = bindCareerScene($('#app'), state, cafe.elapsed);
+    cafe.overlay?.(cafe.elapsed, cafe.paused);
+  }
+  if (!state.room || state.roster) updateSceneControls();
   for (const list of [$('#chat-messages'), $('#history-list')]) if (list) list.scrollTop = list.scrollHeight;
   if (focusId && document.getElementById(focusId)) {
     const element = document.getElementById(focusId);
@@ -215,6 +236,13 @@ document.addEventListener('click', event => {
   if (target.dataset.role) {
     state.careerPick = target.dataset.role;
     render();
+    $(`[data-role="${state.careerPick}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  if (target.dataset.demo && state.roster) {
+    state.careerDemo = target.dataset.demo;
+    render();
+    $(`[data-demo="${state.careerDemo}"]`)?.focus({ preventScroll: true });
     return;
   }
   if (target.hasAttribute('data-answer')) {
@@ -250,7 +278,7 @@ document.addEventListener('click', event => {
       break;
     case 'coach-step': state.decisionIndex = Number(target.dataset.index); render(); break;
     case 'toggle-ranking': state.viewFinalHand = !state.viewFinalHand; render(); break;
-    case 'career-select': state.roster = true; render(); break;
+    case 'career-select': state.careerDemo = 'idle'; state.roster = true; render(); break;
     case 'career-close': state.roster = false; render(); break;
     case 'career-confirm':
       state.roster = false; send('career', { role: state.careerPick }); break;
@@ -330,6 +358,10 @@ const cafe = new UnifiedScene($('#cafe-stage'), {
   paused: readStored('ppc-scene-paused', null),
   onChange() { updateSceneControls(); roomScene?.sync(); },
 });
+window.addEventListener('hashchange', () => {
+  openCareerPreview();
+  if (state.roster) render();
+});
 window.addEventListener('pagehide', () => { cafe.setActive(false); roomScene?.setActive(false); });
 window.addEventListener('pageshow', () => { cafe.setActive(!state.room); roomScene?.setActive(Boolean(state.room)); });
 rotatePhone.addEventListener('change', () => {
@@ -342,7 +374,7 @@ rotatePhone.addEventListener('change', () => {
 });
 bindTableControls(state, { send, render, rotatePhone });
 setInterval(tick, 200, state);
-// Characters are drawn from one small atlas; without it avatars fall back to the custom pixel painter.
+// Without the regular atlas avatars fall back to the custom pixel painter.
 await loadCharacterAtlas().catch(error => console.error('Character art could not load:', error));
 updateHeader();
 render();

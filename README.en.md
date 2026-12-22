@@ -64,12 +64,31 @@ The reference equity deals disjoint random holdings to all live opponents on a c
 
 ### Career matches
 
-Choose **职业娱乐局**, a career, then **入座练习** for practice or **创建好友房** for friends. Career and appearance are independent. Change careers from the lobby before play starts. Reconnecting is allowed after seats lock.
+Choose **职业娱乐局**, a career, then **入座练习** for practice or **创建好友房** for friends. Use **换职业** at the bottom right of the lobby to switch before play starts. Reconnecting is allowed after seats lock.
+
+**Preview the cast:** append `#careers` to the home URL. Select a portrait and replay or pause **待机 / 绝活 / 大招 / 赢牌 / 输牌** (idle, basic, ultimate, win, loss). Previews do not join a table or spend inspiration. [Watch all ten careers together](art-previews/v22-careers/cast.webp).
+
+Your character appears on your career badge. Opponents' costumes are revealed at the first deal. Skills get a close-up, or a portrait inside the choice dialog when a decision is required. All pot winners celebrate, including split pots; seats sitting out do not react. Career costumes never overwrite saved looks or replace the classic and training cast.
 
 - Start with 2 inspiration, capped at 4. A played hand without a cast restores 1. Cast at most once per hand. Basics cost 1–2 and skip the following hand; ultimates cost 4 and are once per match. Practice can preview full energy or a first-hand event.
-- Strong redraws or predictions can restrict raising. Declined challenges and failed crafting refund the cost, not another attempt. The low-hand ultimate requires two distinct A–8 cards and a normal preflop first action.
-- Choose an evolution after hand 4 and a boon after hand 8. After 12 hands, rank by remaining chips minus total buy-ins. Heat increases by 1 per hand, up to 2 with an all-in, river reraise or multiway showdown. Events have a shared finite reward bank and cannot run consecutively.
-- Open your career badge to read available skills and event rules. Green notes are private. When two boards are in play, the second is shown separately. Winning combinations are recorded for each board or high/low split.
+- Strong redraws, predictions or reading both hole cards can restrict raising. Declined challenges and failed crafting refund the cost, not another attempt.
+- Choose an evolution and refill inspiration after hand 4 (no ultimate reset). Pick a boon after hand 8. After 12 hands, rank by remaining chips minus total buy-ins. Heat increases by 1 per hand, up to 2 with an all-in, river reraise or multiway showdown. Events have a shared finite reward bank and cannot run consecutively.
+- Open **技能** at the bottom right to view basic and ultimate skills and event rules. Green notes are private. When two boards are in play, the second is shown separately. Winning combinations are recorded for each board or high/low split.
+
+**Choosing a career.** Judge's inspection now belongs to Reader; Director's last action belongs to Time Traveler. Prize-bearing careers each have a separate **12 BB** match budget. Actual prizes are capped by the remaining budget, paid at settlement, and never taken from the pot or the event bank. Rebuying does not refill it. At blinds of 10/20, 6 BB means 120 chips.
+
+| Career | Basic (cost) | Ultimate (4 inspiration) |
+|---|---|---|
+| 幻术师 · Illusionist | Show a real card and win at showdown for 3 BB. Bet after showing a decoy: get 3 BB if someone folds and you reach showdown, or 6 BB for winning by folds (1). | Lock one card and secretly choose between two public candidates. |
+| 千术师 · Dealer | Publicly discard one card on the flop and draw blind (2). | See the flop with three cards, then keep two. |
+| 炼金师 · Alchemist | Publicly change the suit of a 2–9 at random (2). | Specify a suit; the replacement must be available in the deck. |
+| 双面赌徒 · Twin | Redraw both cards preflop (2). | Choose one of two complete holdings after the flop. |
+| 读心师 · Reader | Privately check an opponent's current hand category (1). | On turn or river see both of one opponent's cards. They are notified; you cannot raise this street. |
+| 占卜师 · Oracle | Learn the next suit and whether the card is J or higher (1). | See the exact card. Check automatically if free, otherwise decide whether to call or fold. |
+| 时间旅人 · Time Traveler | Check, bet again if checked through, then act last on the next street's first pass (1). | Run two rivers for half the pot each; cover up to 8 BB of net pot loss at showdown. |
+| 地下拳王 · Boxer | Invite one opponent to stake 1 BB each; reveal only if accepted. Winners share a 3 BB bonus (1). | Invite everyone to stake 2 BB each; winners share a 6 BB bonus. |
+| 逆命师 · Underdog | Expose a small card. Keep the original hand to earn 3 or 6 BB for a win, or recover up to 2 BB for losing at showdown (1). | With two distinct A–8 cards and no event, start high/low on the first action preflop or on the flop. |
+| 风暴赌徒 · Storm | Guess the next suit and stay until it appears for 6 BB on a hit (1). | Pick a suit and add a sixth board card. Either river can trigger one 8 BB payout. Evaluate just once. |
 
 ### Scenes
 
@@ -147,13 +166,15 @@ node .\tools\code-map.mjs --check
 | `art-source` | Original paintings and historical references. `v04-unified` supplies home layers; `v13-mockup-style` and `v16-close-table` supply character and seated artwork. |
 | `public\assets\v06` | Home painting, masked poses, glass, moon, steam, lights, ferry and coordinates on a 1280×720 grid. |
 | `public\assets\room` | Four 640×270 backgrounds, Seattle pet atlases, glass mask, ferry and thumbnails, `room-guests.png` and the transparent `low-table.png`. |
-| `public\assets\characters` | Cast, seated poses and court-card atlases with metadata. |
+| `public\assets\characters` | Regular cast and court cards (`characters.png`), seated poses (`seated.png`), metadata and the on-demand career atlas (`careers.png`). |
 | `public\fonts` | Fusion Pixel, Simplified Chinese 12 px. Keep the SIL OFL 1.1 license and accompanying notices. |
 | `art-previews` / `test-results` | Persistent previews versus disposable Playwright output. The game loads neither videos nor full-screen frame sequences. |
 
 On Windows, `.\tools\prepare-unified-scene.ps1` builds home assets, `node tools\inspect-scene.mjs` exports diagnostics and `node tools\capture-scene.mjs` records the home animation. `prepare-pet-assets.ps1` is the historical pipeline, not the current one.
 
 After changing `TABLE` in `public\room-layout.mjs`, run `node tools\prepare-round-table.mjs`. `.\tools\prepare-characters.ps1` and `node tools\prepare-seated-cast.mjs` rebuild character atlases. Keep cast order and `AVATAR_LIMITS.character` consistent with `public\model.mjs` and `shared\catalog.json`. `node tools\preview-table.mjs` captures fixed hands; `node tools\capture-room.mjs` captures live play against a running server.
+
+To rebuild the career atlas from `art-source\v22-careers`, run `python tools\prepare-career-cast.py` with Pillow and NumPy (offline only). Cells are 152×128. Columns follow `CAST` in `public\career-art.mjs`; rows are idle, cast, win and loss. Basics and ultimates share the cast pose but differ in motion, timing and effects. `career-ui.mjs` owns the picker and badge, `career-scene.mjs` binds public events to the shared clock, and `career-art.mjs` draws the poses and effects.
 
 ## What persists
 

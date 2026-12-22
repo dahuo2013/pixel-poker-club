@@ -6,7 +6,7 @@ from secrets import choice, randbelow
 
 from . import career_events
 from .career_skills import activate, career_options
-from .catalog import CATALOG, EVENTS, ROLES, GameError, face, faces, now_ms
+from .catalog import CATALOG, EVENTS, ROLES, GameError, career_role, face, faces, now_ms
 from .poker import evaluate_hand
 from .table import Player, PokerTable
 
@@ -22,6 +22,8 @@ class CareerPlayer(Player):
     double_vote: bool = False
     ultimate: bool = False
     leaving: bool = False
+    prize_left: int = 0
+    prize_won: int = 0
     notes: list[str] = field(default_factory=list)
     exposed: set[int] = field(default_factory=set)
     extras: list[int] = field(default_factory=list)
@@ -29,9 +31,11 @@ class CareerPlayer(Player):
     effect: dict | None = None
     cast: bool = False
     locked: bool = False
-    fake: bool = False
+    fake: bool | None = None
+    bluff_field: int = 0
     waiting_mirror: tuple | None = None
     guess: tuple | None = None
+    hit: str | None = None
     small_cards: list[int] | None = None
 
     def prepare(self):
@@ -39,7 +43,9 @@ class CareerPlayer(Player):
         self.exposed = set()
         self.extras = []
         self.display = self.effect = self.waiting_mirror = self.guess = self.small_cards = None
-        self.cast = self.locked = self.fake = False
+        self.fake = self.hit = None
+        self.prize_won = self.bluff_field = 0
+        self.cast = self.locked = False
 
 
 @dataclass
@@ -67,10 +73,13 @@ class Question:
         return data
 
 
-def share_chips(players, total):
+def share_chips(players, total, *, prize=False):
     amount, remainder = divmod(total, len(players))
     for i, p in enumerate(players):
-        p.chips += amount + (i < remainder)
+        share = amount + (i < remainder)
+        p.chips += share
+        if prize:
+            p.prize_won += share
 
 
 class CareerTable(PokerTable):
@@ -83,17 +92,22 @@ class CareerTable(PokerTable):
         self.heat = self.sequence = self.bank = 0
         self.history = []
         self.notices = []
-        self.event = self.hidden_river = self.aggressor = None
-        self.directors = {}
-        self.arena = self.feast = self.after_check = None
-        self.fork = self.flash = self.predicted = self.runout = self.river_raise = False
+        self.event = self.hidden_river = None
+        self.last_on = {}
+        self.arena = self.feast = self.after_check = self.insured = None
+        self.flash = self.predicted = self.runout = self.river_raise = False
         self.opened = False
+
+    @property
+    def fork(self):
+        return self.insured is not None
 
     def add_player(self, *args, role=None, **kwargs):
         if self.hand_no or self.question:
             raise GameError("本场职业已锁定，请等下一场。")
         p = super().add_player(*args, **kwargs)
-        if isinstance(role, str) and role in ROLES:
+        role = career_role(role)
+        if role:
             p.role = role
         elif p.is_bot:
             taken = {q.role for q in self.players if q is not p}
@@ -167,15 +181,20 @@ class CareerTable(PokerTable):
             raise GameError("至少需要两位有筹码的玩家。")
         if not self.hand_no:
             self.bank = len(seated) * 3 * self.big_blind
+            # Reserve skill prizes at roster lock. Events, rebuys and other seats cannot spend them.
+            for p in self.players:
+                if "prizes" in ROLES[p.role]:
+                    p.prize_left = CATALOG["SKILL_BUDGET_BB"] * self.big_blind
         if self.hand_no == 4:
             def evolve(answers):
                 for p in seated:
+                    p.energy = 4
                     p.path = answers[p.id]
                     p.discount = p.path == 1 if p.role == "mirror" else (
                         p.role not in CATALOG["EVOLUTIONS"] and p.path == 0)
                 self.plan(seated, deck)
 
-            self.ask("第二幕 · 职业进化", "选择本场余下八手的打法。", seated,
+            self.ask("第二幕 · 职业进化", "选好进化后灵感回满。已用的大招不会重置。", seated,
                      lambda p: CATALOG["EVOLUTIONS"].get(p.role, CATALOG["PATHS"]), evolve, seconds=15)
         elif self.hand_no == 8:
             boons = {p.id: [i for i, valid in enumerate((p.energy < 4, p.cooldown > self.hand_no, True))
@@ -214,7 +233,9 @@ class CareerTable(PokerTable):
     def on_raise(self, player):
         if self.phase == "river" and self.current_bet:
             self.river_raise = True
-        self.aggressor = player
+        self.after_check = None
+        if player.fake and not player.bluff_field:
+            player.bluff_field = sum(p.live for p in self.players)
 
     def spend(self, p, ultimate, cost):
         name = ROLES[p.role]["ultimate" if ultimate else "basic"]
@@ -265,6 +286,7 @@ class CareerTable(PokerTable):
             "cast": me.cast, "locked": self.active and me.locked, "ultimateUsed": me.ultimate,
             "recover": int(self.active and me.in_hand and not me.cast and me.energy < 4),
             "energy": me.energy, "path": me.path, "role": me.role, "heat": self.heat, "bank": self.bank,
+            "prizeLeft": me.prize_left if "prizes" in ROLES[me.role] else None, "prizeWon": me.prize_won,
             "bonus": self.bonus, "event": self.event, "notices": self.notices[-5:], "notes": me.notes.copy(),
             "extras": me.extras.copy(), "second": self.second, "low": self.low, "fork": self.fork, "flash": self.flash,
             "complete": self.complete, "ranking": sorted(ranking, key=lambda row: -row["score"]), "skills": skills,
@@ -279,10 +301,10 @@ class CareerTable(PokerTable):
         self.notices = []
         self.event = event
         self.bonus = 0
-        self.low = self.fork = self.flash = self.predicted = self.opened = self.runout = False
-        self.second = self.arena = self.feast = self.hidden_river = None
-        self.directors.clear()
-        self.after_check = self.aggressor = None
+        self.low = self.flash = self.predicted = self.opened = self.runout = False
+        self.second = self.arena = self.feast = self.hidden_river = self.insured = None
+        self.last_on.clear()
+        self.after_check = None
         for p in self.players:
             p.prepare()
         if event:
@@ -304,19 +326,22 @@ class CareerTable(PokerTable):
             career_events.opening_cards(self, [p for p in self.players if p.live])
         if (self.after_check and not self.pending and not self.current_bet
                 and self.after_check.live and not self.after_check.all_in):
+            # Reopen the bet as well as the turn; a previous check otherwise blocks raising.
+            self.after_check.last_acted_bet = None
             self.pending.add(self.after_check.id)
+            self.announce(f"{self.after_check.name} · 全桌过牌，可以补下注")
             self.after_check = None
         super().progress(after, preferred)
         if self.question and sum(p.live and not p.all_in for p in self.players) <= 1:
             self.runout = True
-        director = self.directors.get(self.phase)
-        if director and self.to_act == director.id and director.last_acted_bet is None:
-            rest = [p for p in self.players if p.id in self.pending and p is not director and p.last_acted_bet is None]
+        last = self.last_on.get(self.phase)
+        if last and self.to_act == last.id and last.last_acted_bet is None:
+            rest = [p for p in self.players if p.id in self.pending and p is not last and p.last_acted_bet is None]
             if rest:
-                self.to_act = self.next_seat(director.seat, rest).id
+                self.to_act = self.next_seat(last.seat, rest).id
 
     def deal_street(self):
-        self.aggressor = self.after_check = None
+        self.after_check = None
         self.predicted = False
         for p in self.players:
             p.locked = False
@@ -337,9 +362,14 @@ class CareerTable(PokerTable):
             self.hidden_river = self.board[4]
         for p in players:
             if p.guess:
-                bb, matches = p.guess
-                if matches(self.board[3 if street == "turn" else 4]):
-                    self.reward([p], bb * self.big_blind, "追雷命中")
+                tier, matches = p.guess
+                revealed = self.board[4:] if tier == "flash" else [self.board[3 if street == "turn" else 4]]
+                if any(matches(card) for card in revealed):
+                    # Earn now, pay after the hand: a prize must not change an all-in stack.
+                    p.hit = tier
+                    self.announce(f"{p.name} · 命中！结算时领 {self.prize(p, tier)}")
+                else:
+                    p.notes.append("本次预测未命中")
                 p.guess = None
         if street == "turn" and self.event == "wheel":
             career_events.choose_turn(self, players)
@@ -369,7 +399,11 @@ class CareerTable(PokerTable):
                     self.announce(f"{p.name} 留下 {face(p.cards[slot])}")
                 else:
                     if index:
+                        # A public challenge reveals a card, not its slot. The third-card
+                        # choice can move or discard that card without exposing a new one.
+                        shown = {p.cards[i] for i in p.exposed}
                         p.cards = p.extras if len(p.extras) == 2 else [p.cards[index - 1], p.extras[0]]
+                        p.exposed = {i for i, card in enumerate(p.cards) if card in shown}
                     p.extras = []
             if street == "flop" and self.event == "auction":
                 career_events.auction(self, players)
@@ -384,33 +418,66 @@ class CareerTable(PokerTable):
         share_chips(players, total)
         self.announce(f"{reason} · {'、'.join(p.name for p in players)} 共 +{total}")
 
+    def prize(self, owner, tier):
+        return min(owner.prize_left, ROLES[owner.role]["prizes"][tier] * self.big_blind)
+
+    def pay_prize(self, owner, tier, reason, *, winners=None, loss=None):
+        total = self.prize(owner, tier)
+        if loss is not None:
+            total = min(total, loss)
+        if total <= 0:
+            return
+        owner.prize_left -= total
+        recipients = winners or [owner]
+        share_chips(recipients, total, prize=True)
+        self.announce(f"{reason} · {'、'.join(p.name for p in recipients)} 共 +{total}")
+
+    def settle_arena(self):
+        group, stake, tier = self.arena
+        fighters = [p for p in group if p.live]
+        total = len(group) * stake
+        if not fighters:
+            share_chips(group, total)
+            return
+        if len(fighters) > 1:
+            scores = {p: evaluate_hand(p.cards + self.board).score for p in fighters}
+            best = max(scores.values())
+            fighters = [p for p in fighters if scores[p] == best]
+        share_chips(fighters, total)
+        self.announce(f"擂台胜者 {'、'.join(p.name for p in fighters)} · {total}")
+        self.pay_prize(group[0], tier, "擂台赞助", winners=fighters)
+
+    def settle_prize(self, p, won, fold_winner, survivors):
+        showdown = p.live and not fold_winner
+        if p.fake:
+            if p is fold_winner:
+                self.pay_prize(p, "fake", "假牌偷池")
+            elif showdown and p.bluff_field > survivors:
+                self.pay_prize(p, "pressure", "假牌施压")
+        elif p.fake is False and showdown and won:
+            self.pay_prize(p, "real", "真牌诱敌")
+        elif p.small_cards == p.cards:
+            if won:
+                both_low = all((card % 13 + 1) % 13 + 1 <= 8 for card in p.cards)
+                self.pay_prize(p, "both" if both_low else "single", "小牌求生")
+            elif showdown:
+                self.pay_prize(p, "consolation", "小牌保底", loss=p.total_bet)
+        elif p is self.insured and showdown:
+            self.pay_prize(p, "cover", "分叉保险", loss=p.total_bet - won)
+        elif p.hit:
+            self.pay_prize(p, p.hit, "闪电命中" if p.hit == "flash" else "追雷命中")
+
     def settle_skills(self, payouts, fold_winner, pot, pots):
         played = [p for p in self.players if p.in_hand]
         survivors = [p for p in played if p.live]
         main = [p for p in survivors if p.id in pots[0]["winners"]]
         career_events.settle_event(self, played, survivors, main, fold_winner)
         if self.arena:
-            group, stake, extra = self.arena
-            fighters = [p for p in group if p.live]
-            if not fighters:
-                share_chips(group, len(group) * stake)
-            else:
-                if len(fighters) > 1:
-                    scores = {p: evaluate_hand(p.cards + self.board).score for p in fighters}
-                    fighters = [p for p in fighters if scores[p] == max(scores.values())]
-                total = len(group) * stake
-                share_chips(fighters, total)
-                self.announce(f"擂台胜者 {'、'.join(p.name for p in fighters)} · {total}")
-                if extra:
-                    self.reward(fighters, 2 * self.big_blind, "擂台赞助")
+            self.settle_arena()
         for p in played:
-            if p is fold_winner and p.fake:
-                self.reward([p], self.big_blind, "以假乱真")
-            if p.small_cards == p.cards and not fold_winner and payouts.get(p.id):
-                both_low = all((card % 13 + 1) % 13 + 1 <= 8 for card in p.cards)
-                self.reward([p], (2 if both_low else 1) * self.big_blind, "小牌求生")
+            self.settle_prize(p, payouts.get(p.id, 0), fold_winner, len(survivors))
             if not fold_winner and p.live and p.display:
-                shown = "真牌 " + faces(p.cards) if "镜" in p.display else "展示的是假牌" if p.fake else "展示的是真牌"
+                shown = "真牌 " + faces(p.cards) if p.fake is None else "展示的是假牌" if p.fake else "展示的是真牌"
                 self.announce(f"{p.name} · {shown}")
             if not p.cast:
                 p.energy = min(4, p.energy + 1)

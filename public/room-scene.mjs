@@ -141,7 +141,8 @@ export function placeForearms(root) {
     if (figure.classList.contains('is-custom')) {
       customHands(ctx, JSON.parse(decodeURIComponent(source.dataset.avatar)), figure.dataset.side);
       shadeSeatedFigure(arms, figure.dataset.side);
-    } else {
+    } else if (!source.hasAttribute('data-actor')) {
+      // Career forearms are composited with each pose by paintCareerFrame.
       const mirror = source.dataset.mirror === '1';
       const edge = sleeves[source.dataset.guest];
       ctx.beginPath();

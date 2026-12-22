@@ -1,8 +1,7 @@
 from secrets import choice, randbelow
 
-from .catalog import CATALOG, ROLES, RANKS, SUITS, face
+from .catalog import CATALOG, ROLES, SUITS, face, faces
 from .poker import evaluate_hand
-from .seats import order_after
 
 
 def career_options(table, p, ultimate):
@@ -24,9 +23,9 @@ def career_options(table, p, ultimate):
         return unavailable("等待轮到你行动")
 
     first = p.last_acted_bet is None
-    pre, flop, turn = (table.phase == phase for phase in ("preflop", "flop", "turn"))
+    pre, flop, turn, river = (table.phase == phase for phase in ("preflop", "flop", "turn", "river"))
     available = not (table.low or table.flash or table.fork or table.event in ("ghost", "double"))
-    facing = legal["canCall"] and table.aggressor and not table.aggressor.folded
+    predictable = (flop and table.event != "wheel") or (turn and table.event != "ghost")
     opponents = [q for q in table.players if q is not p and q.live]
     choices = []
 
@@ -38,11 +37,11 @@ def career_options(table, p, ultimate):
             add(f"{label} {face(c)}", i)
 
     match p.role:
-        case "mirror" if flop and (not ultimate or first):
-            if ultimate:
+        case "mirror":
+            if ultimate and flop and first:
                 cards("锁定")
-            else:
-                add("抽道具牌")
+            elif not ultimate and not pre:
+                add("抽道具牌" if p.prize_left else "仅亮牌 · 奖金已领完")
         case "dealer":
             if ultimate and pre and first and table.event != "third":
                 add("抽第三张")
@@ -59,79 +58,71 @@ def career_options(table, p, ultimate):
                         if c // 13 != j:
                             add(f"{face(c)} → {suit}", (i, j))
         case "reader":
-            if ultimate and turn:
-                for q in opponents:
-                    if p.path == 0:
-                        for i, side in enumerate("左右"):
-                            add(f"{q.name} · {side}", (q, i))
-                    else:
-                        add(q.name, (q, None))
-            elif not ultimate and facing:
-                for i, rank in enumerate(RANKS):
-                    if p.path != 1 or any(c % 13 == i for c in p.cards):
-                        add(f"有 {rank}？", i)
-        case "oracle":
-            if (flop and table.event != "wheel") or (turn and table.event != "ghost"):
-                if ultimate and not legal["canCheck"]:
-                    return unavailable("仅限无人下注时发动")
-                add("预知并过牌" if ultimate else "看转牌预兆" if flop else "看河牌预兆")
-        case "judge":
-            if ultimate and facing and table.phase in ("turn", "river"):
-                add(f"要求亮牌 · {table.aggressor.name}", table.aggressor)
-            elif not ultimate and (flop or turn):
+            if ultimate and (turn or river):
                 for other in opponents:
-                    if other.last_acted_bet is not None:
-                        add(f"验词 · {other.name}", other)
-                if not choices:
-                    return unavailable("需有本街已行动的对手")
-        case "director" if (flop if ultimate else pre):
-            actors = [q for q in table.players if q.live and not q.all_in]
-            if max(actors, key=order_after(table.dealer_seat)) is p:
-                return unavailable("你已经是末位")
-            if ("turn" if ultimate else "flop") in table.directors:
-                return unavailable("该街末位已被占用")
-            add("锁定末位")
-        case "time" if not table.current_bet:
+                    if len(other.exposed) < len(other.cards):
+                        add(f"看两张 · {other.name}", other)
+            elif not ultimate and (flop or turn or (river and p.path == 1)):
+                for other in opponents:
+                    add(f"验牌 · {other.name}", other)
+        case "oracle":
+            if predictable:
+                if ultimate:
+                    add("预知并过牌" if legal["canCheck"] else "看清下一张 · 仅可跟或弃")
+                else:
+                    add("看转牌预兆" if flop else "看河牌预兆")
+        case "time":
             if ultimate and turn and available:
-                add("分两条河")
-            elif not ultimate and (flop or turn) and not table.after_check and first and len(table.pending) > 1:
-                add("过牌并保留行动")
+                add(f"分两条河 · 最高补回 {table.prize(p, 'cover')}")
+            elif not ultimate and (flop or turn) and first and not table.current_bet:
+                if table.after_check or len(table.pending) < 2:
+                    return unavailable("需身后还有玩家且本街无人留后手")
+                add("过牌留后手 · 下街压轴")
         case "boxer" if pre and first and not table.arena and table.current_bet == table.big_blind:
             stake = (2 if ultimate else 1) * table.big_blind
             if p.chips <= stake + legal["callAmount"]:
                 return unavailable("需留足跟注和擂台筹码")
             fighters = [q for q in opponents if q.chips > stake + table.current_bet - q.bet]
             if ultimate and fighters:
-                add("全桌开擂", fighters)
+                add(f"全桌开擂 · 赞助 {table.prize(p, 'arena')}", fighters)
             elif not ultimate:
                 for q in fighters:
                     for i, c in enumerate(p.cards):
-                        add(f"{q.name} · 亮 {face(c)}", (q, i))
-        case "low" if pre:
+                        add(f"邀 {q.name} · 应战亮 {face(c)}", (q, i))
+        case "low":
             ranks = {(c % 13 + 1) % 13 + 1 for c in p.cards}
             if ultimate:
                 if len(ranks) != 2 or max(ranks) > 8:
                     return unavailable("需要两张不同的 A–8 低牌")
-                if first and not table.event and not table.low:
+                if (pre or flop) and first and not table.event and not table.low:
                     add("开启高低分池")
-            elif table.bank and len(ranks) == 2:
+            elif not p.prize_left:
+                return unavailable("本场职业奖金已领完")
+            elif pre and len(ranks) == 2:
+                prize = table.prize(p, "both" if max(ranks) <= 8 else "single")
                 for i, card in enumerate(p.cards):
                     if card % 13 <= 4 or max(ranks) <= 8:
-                        add(f"亮出 {face(card)} · 挑战 {2 if max(ranks) <= 8 else 1}BB", i)
+                        add(f"亮出 {face(card)} · 赢池另奖 {prize}", i)
         case "storm":
-            if ultimate and turn and not table.current_bet and available:
-                add("加发第六张")
-            if not ultimate and table.bank and ((flop and table.event != "wheel") or (turn and table.event != "ghost")):
+            if ultimate and turn and available:
+                if p.prize_left:
+                    for i, suit in enumerate(SUITS):
+                        add(f"双雷 {suit} · 命中 +{table.prize(p, 'flash')}", (i, None))
+                else:
+                    add("仅加发第六张 · 奖金已领完", (None, None))
+            elif not ultimate and not p.prize_left:
+                return unavailable("本场职业奖金已领完")
+            elif not ultimate and predictable:
                 if p.path == 0:
                     for i, color in enumerate("红黑"):
-                        add(color, (i, None))
+                        add(f"{color} · +{table.prize(p, 'color')}", (i, None))
                 else:
                     for i, suit in enumerate(SUITS):
                         if p.path == 1:
-                            add(f"{suit} 8–A", (i, True))
-                            add(f"{suit} 2–7", (i, False))
+                            add(f"{suit} 8–A · +{table.prize(p, 'exact')}", (i, True))
+                            add(f"{suit} 2–7 · +{table.prize(p, 'exact')}", (i, False))
                         else:
-                            add(suit, (i, None))
+                            add(f"{suit} · +{table.prize(p, 'suit')}", (i, None))
     if not choices:
         return unavailable("时机、目标或本手规则不符合")
     return {"choices": choices, "cost": cost}
@@ -157,9 +148,11 @@ def activate(table, p, ultimate, value, refund):
                 def display(i):
                     p.fake = i == 2
                     p.display = "亮牌 " + face(cards[i])
+                    p.notes.append("道具牌 · 下注后逼退对手" if p.fake else "真牌 · 争取摊牌赢池")
                     say(p.display)
 
-                choose("以假乱真", "向全桌展示一张，其他人不知道真假。",
+                choose("以假乱真", f"真牌摊牌赢池 +{table.prize(p, 'real')}。假牌逼退全桌 +{table.prize(p, 'fake')}，"
+                       f"下注后有人弃牌、自己留到摊牌 +{table.prize(p, 'pressure')}。仅你知道真假。",
                        [f"{'假' if i == 2 else '真'} · {face(c)}" for i, c in enumerate(cards)], display, cards)
             else:
                 p.locked = True
@@ -219,55 +212,40 @@ def activate(table, p, ultimate, value, refund):
             p.cards[slot] = card
             p.exposed.add(slot)
         case "reader":
+            other = value
             if ultimate:
-                other, i = value
-                card = choice(other.cards) if i is None else other.cards[i]
-                p.notes.append(f"{other.name} 持有 {face(card)}")
-                color = "红" if choice(p.cards) // 13 in (1, 2) else "黑"
-                other.notes.append(f"{p.name} 看了你一张牌，对方随机一张底牌为{color}色")
+                p.locked = True
+                p.notes.append(f"{other.name} 此刻持有 {faces(other.cards)}")
+                other.notes.append(f"{p.name} 看了你的两张底牌")
             else:
-                other = table.aggressor
-                answer = "是" if any(c % 13 == value for c in other.cards) else "否"
-                p.notes.append(f"{other.name} 有 {RANKS[value]}？{answer}")
+                board = table.visible_board
+                hand = evaluate_hand(other.cards + board)
+                note = f"{other.name} 当前牌型：{hand.name}"
+                if p.path == 0:
+                    mine = evaluate_hand(p.cards + board).score
+                    note += " · " + ("你领先" if mine > hand.score else "你落后" if mine < hand.score else "暂时平手")
+                p.notes.append(note)
                 if p.path != 1:
-                    other.notes.append("你被查牌了")
+                    other.notes.append(f"{p.name} 查了你的当前牌型")
         case "oracle":
             card = table.deck[-2]
             table.predicted = True
             p.locked = True
-            color = "红" if card // 13 in (1, 2) else "黑"
-            hint = face(card) if ultimate else f"{color} · {'J 或更高' if card % 13 >= 9 else '10 或更低'}"
+            hint = face(card) if ultimate else f"{SUITS[card // 13]} · {'J 或更高' if card % 13 >= 9 else '10 或更低'}"
             p.notes.append(f"{'河牌' if table.phase == 'turn' else '转牌'}：{hint}")
-            if ultimate:
+            if ultimate and table.legal_actions(p.id)["canCheck"]:
                 table.act(p.id, "check")
-        case "judge":
-            other = value
-            if ultimate:
-                p.locked = True
-
-                def expose(answers):
-                    i = answers[other.id]
-                    other.exposed.add(i)
-                    table.announce(f"{other.name} 亮出 {face(other.cards[i])}")
-
-                table.ask("当庭对质", f"{p.name} 要求你公开一张底牌。", [other], list(map(face, other.cards)), expose)
-            else:
-                score = evaluate_hand(other.cards + table.visible_board).score[0]
-                p.notes.append(other.name + "：" + ("两对或以上" if score >= 2 else "不足两对"))
-                other.notes.append("审判官刚刚查验了你的牌型档位")
-        case "director":
-            for street in (("turn", "river") if ultimate else ("flop",)):
-                table.directors[street] = p
         case "time":
             if ultimate:
-                table.fork = True
+                table.insured = p
+                p.notes.append(f"双河摊牌保险 · 最高补回 {table.prize(p, 'cover')}")
             else:
+                table.last_on["turn" if table.phase == "flop" else "river"] = p
                 table.after_check = p
                 table.act(p.id, "check")
         case "boxer":
             stake = (2 if ultimate else 1) * table.big_blind
-            if not ultimate:
-                p.exposed.add(value[1])
+            tier = "arena" if ultimate else "duel"
 
             def fight(answers):
                 group = [p] + [q for q in table.players if answers.get(q.id)]
@@ -275,12 +253,14 @@ def activate(table, p, ultimate, value, refund):
                     refund("无人接战")
                     say("无人接战 · 不扣筹码")
                     return
+                if not ultimate:
+                    p.exposed.add(value[1])
                 for q in group:
                     q.debit(stake)
-                table.arena = group, stake, ultimate
+                table.arena = group, stake, tier
                 say("擂台 " + "、".join(q.name for q in group))
 
-            table.ask("酒馆擂台", f"{p.name} 邀你另押 {stake}，弃牌退出擂台。",
+            table.ask("酒馆擂台", f"{p.name} 邀你另押 {stake}，胜方另分 {table.prize(p, tier)} 赞助。弃牌退出擂台。",
                       value if ultimate else [value[0]], ["谢绝", f"接受 −{stake}"], fight)
         case "low":
             if ultimate:
@@ -289,14 +269,16 @@ def activate(table, p, ultimate, value, refund):
                 p.exposed.add(value)
                 p.small_cards = p.cards.copy()
         case "storm":
+            suit, high = value
             if ultimate:
                 table.flash = True
+                if suit is not None:
+                    p.guess = "flash", lambda c: c // 13 == suit
+                    say(f"双雷 {SUITS[suit]} · 两张中一张即奖")
+            elif p.path == 0:
+                p.guess = "color", lambda c: (c // 13 in (1, 2)) == (suit == 0)
+                say("押 " + "红黑"[suit])
             else:
-                suit, high = value
-                if p.path == 0:
-                    p.guess = 1, lambda c: (c // 13 in (1, 2)) == (suit == 0)
-                    say("押 " + "红黑"[suit])
-                else:
-                    p.guess = (4 if p.path == 1 else 2), lambda c: c // 13 == suit and (
-                        high is None or high == (c % 13 >= 6))
-                    say("押 " + SUITS[suit] + ("" if high is None else "大" if high else "小"))
+                p.guess = ("exact" if high is not None else "suit"), lambda c: c // 13 == suit and (
+                    high is None or high == (c % 13 >= 6))
+                say("押 " + SUITS[suit] + ("" if high is None else "大" if high else "小"))

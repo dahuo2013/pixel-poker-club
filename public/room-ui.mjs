@@ -3,7 +3,8 @@ import { avatarMarkup, escape, formatChips } from './ui.mjs';
 import { seatLayout, boardLayout, CHARACTER_PIXEL } from './room-layout.mjs';
 import { characterPose, drawCourt } from './characters.mjs';
 import { paintChips } from './chips.mjs';
-import { careerHud, secondBoard } from './career-ui.mjs';
+import { careerActor, careerHud, secondBoard } from './career-ui.mjs';
+import { CELL, STAGE } from './career-art.mjs';
 import { coachHud } from './coach-ui.mjs';
 import { isWinningCard } from './client-state.mjs';
 import { BACKDROPS } from './room-backdrops.mjs';
@@ -81,7 +82,7 @@ function spriteMarkup(avatar, mirror, art) {
 }
 
 function figureMarkup({ classes, seat, side, point, art, sprite, breathe, depth = '' }) {
-  return `<div class="room-figure is-pose ${classes}" data-seat="${seat}" data-side="${side}" style="${placeAt(point)};${depth};--w:${sprite.width};--h:${art};--d:-${breathe}s;z-index:${Math.round(point.top * 10)}">${sprite.canvas}</div>`;
+  return `<div class="room-figure is-pose ${classes}" data-seat="${seat}" data-side="${side}" style="${placeAt(point)};${depth};--w:${sprite.width};--h:${sprite.height ?? art};--d:-${breathe}s;z-index:${Math.round(point.top * 10)}">${sprite.canvas}</div>`;
 }
 
 function seatStatus(player, table, acting) {
@@ -107,7 +108,10 @@ function seatMarkup(state, relative, player) {
   const flags = `${acting ? 'acting' : ''} ${player.folded ? 'folded' : ''} ${winner ? 'winner' : ''} ${player.departed ? 'departed' : ''}`;
   let figure = '';
   if (!self) {
-    const posed = player.avatar.character > 0 && spriteMarkup(player.avatar, layout.mirror, art);
+    // Preserve the seated body height and baseline; the extra stage area is transparent FX space.
+    const actor = table.career && table.handNo && careerActor(player, 'figure-avatar', layout.mirror);
+    const posed = actor ? { canvas: actor, width: art * STAGE.width / CELL.height, height: art * STAGE.height / CELL.height }
+      : player.avatar.character > 0 && spriteMarkup(player.avatar, layout.mirror, art);
     if (posed) figure = figureMarkup({ classes: `side-${layout.side} ${flags}`, seat: relative, side: layout.side, point: layout.figure, art, sprite: posed, breathe, depth });
     else {
       figure = `<div class="room-figure is-custom side-${layout.side} ${flags}" data-seat="${relative}" data-side="${layout.side}" style="${placeAt(layout.figure)};${depth};--w:${art * 144 / 186};--h:${art};--d:-${breathe}s;z-index:${Math.round(layout.figure.top * 10)}">`
@@ -136,7 +140,7 @@ function seatMarkup(state, relative, player) {
   </div>`;
   const hud = `<div class="room-seat side-${layout.side} ${self ? 'hero self' : ''} ${flags}" data-seat="${relative}" data-player-id="${player.id}" data-testid="player-seat" style="${depth}">
     ${!self && player.display ? `<span class="skill-effect" style="${placeAt(layout.head)}">${escape(player.display)}</span>` :
-      !self && player.effect ? `<span class="skill-effect" style="${placeAt(layout.head)}" data-until="${player.effect.until}">✦ ${escape(player.effect.text)}</span>` : ''}
+      !self && !table.result && player.effect ? `<span class="skill-effect" style="${placeAt(layout.head)}" data-until="${player.effect.until}">✦ ${escape(player.effect.text)}</span>` : ''}
     ${player.reaction ? `<span class="reaction" style="${placeAt(layout.head)}" data-until="${player.reaction.until}">${escape(player.reaction.emoji)}</span>` : ''}
     ${chatBubbleMarkup(state, player, layout)}
     ${paymentMarkup(state, player, layout)}

@@ -14,6 +14,7 @@ Python 决定牌局结果。浏览器只发送**操作意图**，并渲染服务
 | Reconnect, host, deadlines / 重连、房主、计时 | `backend\server.py` → `rooms.py` → `game_room.py`, `turns.py` | `test_server.py`, `demo.spec.mjs` |
 | Bot strategy / 机器人策略 | `backend\bots.py` → `strategy.py`; `turns.play_bot` selects the mode / 分模式调度 | `test_poker.py` |
 | Career / 职业局 | `shared\catalog.json` → `backend\career.py`, `career_events.py`, `career_skills.py` → `public\career-ui.mjs` | `test_career.py`, `career.spec.mjs` |
+| Career art / 职业角色 | `tools\prepare-career-cast.py` → `public\career-art.mjs`, `career-scene.mjs`, `career-ui.mjs` | `client-state.test.mjs`, `career.spec.mjs` |
 | Six-max practice / 六人教学 | `backend\coach.py` → `coach_advice.py` → `public\coach-ui.mjs` | `test_coach.py`, `coach.spec.mjs` |
 | Browser actions and state / 交互与状态 | `public\app.mjs`, `client-state.mjs`, `table-controls.mjs`, `dialogs.mjs`, `editor-ui.mjs` | `client-state.test.mjs`, `demo.spec.mjs` |
 | Table art / 牌桌美术 | `public\room-ui.mjs`, `room-layout.mjs`, `room-scene.mjs`, `room-backdrops.mjs` → `backdrops\` | `room-layout.test.mjs`, `room.spec.mjs` |
@@ -22,11 +23,13 @@ Python 决定牌局结果。浏览器只发送**操作意图**，并渲染服务
 ## Contracts to preserve / 关键约定
 
 - **Money / 筹码** — `raise.amount` is the street **total**. Raising from 20 to 80 costs 60. `bet` resets each street; `totalBet` survives settlement and reflects refunds. `pot_fee` is dead money, not a bet to match. 加注传本街总额，已投 20 加到 80 只扣 60。`bet` 换街清零，`totalBet` 扣除退款后保留至下手；拍卖费用不提高跟注额。
+- **Career prizes / 职业奖金** — `bank` funds events only. `prize_left` is a per-seat match budget, distinct from player chips, the pot and arena stakes. Only settle prizes after payout; never replenish on rebuy. 酒馆金只支付事件，职业额度按人按场独立，派彩后发奖，不因补码重置。
 - **Seats / 座位** — Use `order_after` and `hand_positions`, not array order. `in_hand` includes folds, `live` includes all-ins, `pending` is still to act. Keep departed contributions through payout. 按实际座号排序。弃牌不改变原位置，全下仍可赢池；离席者的投入参与结算后才释放座位。
 - **Messages / 消息** — Echo the latest `turnId` on `action` and `skill`, and the question `key` on `choice`. Do not parse IDs. Never broadcast one shared table view. `Room.clients` holds online recipients, not every seated player. 轮次标识仅在本房间有效；选择题用独立编号。每人单独调用 `view_for(pid)`，在线列表不等同于牌桌座位。
 - **Time / 时间** — A snapshot is not a new turn. The same timer key keeps its deadline. A skill can consume a turn or open another question. A human student has no timeout or automatic next hand. 广播不重置同轮时钟；技能可能推进轮次或产生新问题。学员不限时、手动发下一手。
 - **Information / 信息** — Coaching and ordinary bots use the acting seat's cards and public information only. Capture before `act`, record only after success. Equity simulation never settles a pot. 教学和普通机器人不读对手底牌或未来牌堆。行动前取快照，成功后才记录；模拟不能替代正式比牌。
 - **Rendering / 绘制** — `#app` is replaced on state updates. Bind controls once on a stable root. Reuse `RoomScene` and the one `UnifiedScene` clock; never start a second animation loop on render. 快照会重建 `#app` 的内容，在稳定节点上绑定事件并复用场景和时钟。首页用 `assets\v06`，牌桌用 `assets\room`，旧版 `cafe-scene.mjs` 不是当前入口。
+- **Career art / 职业立绘** — Render revealed roles only. Preview actions are local. Time live poses from `applyTableState`, not DOM creation; use every `result.winners` entry, not chip deltas. 对手职业未公开时保留普通造型。选职试演不发指令；重绘不重播特效。分池赢家都庆祝，职业奖金不决定胜负。
 
 ## Local workflow / 本地流程
 

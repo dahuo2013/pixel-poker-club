@@ -11,6 +11,14 @@ SUITS = CATALOG["SUITS"]
 RANKS = [str(i) for i in range(2, 11)] + ["J", "Q", "K", "A"]
 
 
+def career_role(value):
+    """Tabs opened before the roster merge may still send the two former IDs."""
+    if not isinstance(value, str):
+        return None
+    role = {"judge": "reader", "director": "time"}.get(value, value)
+    return role if role in ROLES else None
+
+
 class GameError(ValueError):
     """An invalid player request with a message safe to send to the client."""
 

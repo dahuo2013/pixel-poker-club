@@ -1,5 +1,5 @@
 import { avatarMarkup, escape } from './ui.mjs';
-import { BOT_LEVELS } from './model.mjs';
+import { BOT_LEVELS, CAREERS } from './model.mjs';
 
 export function renderHome(state, initialRoomCode) {
   return `<section class="home-view">
@@ -9,7 +9,7 @@ export function renderHome(state, initialRoomCode) {
       <h1>雨还在下，<br><span>先坐一会儿。</span></h1>
       <p class="scene-description">一杯热咖啡，一局慢慢来的牌。<br>窗外是西雅图的雨夜，窗内有等你的座位。</p>
       ${state.coachEnabled ? '<button class="career-enter coach-enter" data-action="coach-select" data-testid="gto-mode"><b>♧ GTO 教学</b><span>六人桌 ›</span></button>' : ''}
-      ${state.careerEnabled ? '<button class="career-enter" data-action="career-select" data-testid="career-mode"><b>✦ 职业娱乐局</b><span>12 职业 ›</span></button>' : ''}
+      ${state.careerEnabled ? `<button class="career-enter" data-action="career-select" data-testid="career-mode"><b>✦ 职业娱乐局</b><span>${CAREERS.length} 职业 ›</span></button>` : ''}
       <div class="bot-level" role="radiogroup" aria-label="普通桌 AI 难度">
         <b>普通桌 AI</b>
         ${Object.entries(BOT_LEVELS).map(([key, label]) => `<label>

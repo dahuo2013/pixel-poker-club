@@ -95,6 +95,7 @@ export class UnifiedScene {
     this.canvas = root.querySelector('canvas');
     this.ctx = this.canvas.getContext('2d');
     this.onChange = onChange;
+    this.overlay = null;
     this.manualPause = paused;
     this.active = true;
     this.contain = false;
@@ -273,6 +274,7 @@ export class UnifiedScene {
   }
 
   draw() {
+    this.overlay?.(this.elapsed, this.paused);
     if (this.roomRenderer) return this.roomRenderer(this.elapsed);
     if (!this.ready || !this.geometry) return;
     const ctx = this.ctx;

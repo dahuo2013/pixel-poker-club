@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from .bots import bot_profile
 from .career import CareerTable
-from .catalog import ROLES, GameError, now_ms, text
+from .catalog import GameError, career_role, now_ms, text
 from .coach import CoachTable
 from .seats import CAPACITY
 from .table import PokerTable
@@ -113,9 +113,8 @@ class Room:
         elif kind == "addBots":
             self.add_bots(CAPACITY - len(table.players) if message.get("count") == "fill" else 1)
         elif kind == "career":
-            role = message.get("role")
-            if (not isinstance(table, CareerTable) or table.hand_no or table.question
-                    or not isinstance(role, str) or role not in ROLES):
+            role = career_role(message.get("role"))
+            if not isinstance(table, CareerTable) or table.hand_no or table.question or not role:
                 raise GameError("当前不能更换职业。")
             p.role = role
         elif kind == "choice":
