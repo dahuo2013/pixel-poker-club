@@ -1,14 +1,16 @@
 # 像素牌友会 · Pixel Poker Club
 
+**简体中文** · [English README](README.en.md) · [开发者与代理指南 / Contributor guide](AGENTS.md) · [工程评审 / Engineering review](docs/engineering-review.md)
+
 一个可在浏览器试玩的像素德州扑克 Demo。支持 2–10 人好友房、机器人练习、模块化捏脸、聊天表情和断线重连。仅使用虚拟筹码。
 
-**协作入口：** [代码导图 · Code map](#code-map) · [开发导览](开发导览.md) · [职业局预览](art-previews/v20-careers/roster.png)
+**快速入口：** [开始玩](#开始玩) · [GTO 教学](#gto-教学) · [职业娱乐局](#职业娱乐局) · [局域网邀请](#局域网邀请) · [代码导图](#code-map) · [开发命令](#开发命令) · [开发导览](开发导览.md)
 
 **交互版 · Interactive map：** [中文](art-previews/code-map.html#zh) · [English](art-previews/code-map.html#en)
 
-请用浏览器打开本地 `art-previews\code-map.html`，可切换语言、追踪操作和搜索源码。GitHub 文件页只显示 HTML 源码。
+请用浏览器打开本地 `art-previews\code-map.html`，可切换语言、按中英文搜索源码、追踪操作并查看对应测试命令。GitHub 文件页只显示 HTML 源码。
 
-Open `art-previews\code-map.html` locally in a browser to switch languages, trace actions and search the source. No server is needed.
+For installation, gameplay, architecture and testing in English, see the [English guide](README.en.md). Open `art-previews\code-map.html` locally for the interactive map. No server is needed for the map.
 
 ## 开始玩
 
@@ -20,10 +22,11 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m backend
 ```
 
-打开 **http://localhost:3100**。首次安装后，只需运行最后一行。默认监听所有网卡；仅在本机玩时，可在启动前设置 `$env:HOST = "127.0.0.1"`。
+打开 **http://localhost:3100**。首次安装后，只需运行最后一行。默认监听所有网卡；仅在本机玩时，可在启动前设置 `$env:HOST = "127.0.0.1"`。`http://localhost:3100/health` 可查看服务是否就绪。
 
 `backend` 是独立的 Python 后端，负责发牌、结算、房间、计时和 WebSocket。机器人的打牌决策在 `backend\bots.py` 的 `choose_bot_action()`。`public` 是浏览器界面，`shared\catalog.json` 是双端读取的公开数据，不包含服务端代码。
 
+- **普通桌 AI**：在首页选择「简单 / 中等 / 困难」，再点「单人练习」或「创建好友房」。默认中等，浏览器会记住选择。同一房间的所有机器人使用建房时的难度，房间人数旁显示当前档位。职业局与 GTO 教学不受影响。
 - **一个人体验**：点「单人练习」，自动加入 4 位机器人。手机只支持横屏玩牌，竖屏点练习会等到横屏才开局。
 - **坐满十人**：房主点击「10」，空座会补成机器人；本手中途入座的玩家下一手参与。
 - **朋友一起玩**：创建好友房，发出邀请链接或六位房间码，2 人即可开局。
@@ -32,43 +35,41 @@ py -3.12 -m venv .venv
 - **补充筹码**：筹码为零时，在两手之间免费补满。
 - **声音**：牌桌右上角 `♪` 按钮开启，默认关闭。
 
-### 职业娱乐局 · v20
+简单档沿用原来的牌力和跟注价格判断。中等档会按位置选牌，结合成牌、听牌和底池赔率行动。困难档还会根据本手的公开下注记录估算对手可能持有的牌，模拟多人摊牌，并调整下注尺度和诈唬频率。所有档位只看自己的底牌及公开信息，不读取其他底牌和未来发牌。
+
+### GTO 教学
+
+点「GTO 教学」，选择首手位置，与 **5 名机器人** 同桌练习。每手六人各从 50 个大盲（BB）开始，按钮顺时针轮换，六手坐遍所有位置。默认从枪口位（UTG）开始，首手你先行动。学员不限时，可以随时点「提示」。
+
+- **翻牌前**：按 UTG → HJ → CO → BTN → SB → BB 行动。复盘区分无人入池、跛入、开池、多人跟注后的挤压、再加注和盲位防守。无人入池时可展开 13×13 的位置开池范围图，金框标出本手。
+- **翻牌后**：从按钮左侧第一个能行动的玩家开始。复盘会显示当时的公共牌、在局对手、待行动人数、下注顺序、跟注门槛和参考尺度。多人底池中，诈唬需要让所有对手都弃牌。
+- **逐手复盘**：每手结算后自动打开，包括翻牌前弃牌的手。点左侧决策逐步回看，点「查看牌桌」看结算，点「下一手」才会发牌。同一标签页刷新可恢复当前练习桌最近 10 手，离桌或重启服务后清空。
+
+权益只用行动时可见的牌，给所有未弃牌对手同时随机发牌，补齐同一块公共牌，模拟 320 次。若河牌只剩一个对手，则枚举其 990 种底牌。并列赢家按人数平分。假设之后无人再投入，跟注门槛 = 待跟金额 ÷ 跟注后的总底池。实际对手会筛选起手牌，**随机牌权益和参考范围不是完整 GTO 均衡解**。
+
+教学全部由本地 Python 服务计算，不需要 AI API 或密钥。`backend\coach.py` 保存当时的决策快照，`backend\coach_advice.py` 只根据快照生成建议，`backend\strategy.py` 估算权益，界面在 `public\coach-ui.mjs`。
+
+### 职业娱乐局
 
 点紫色「职业娱乐局」，选择职业后按「入座练习」或「创建好友房」。职业不改变捏脸外观。好友通过房间码加入，开局前点左侧职业牌换职业。发牌后锁定座位，断线可重连。
 
-- **快速体验**：练习开场默认满灵感。选幻术师，跟到翻牌，首次轮到你时点职业牌，使用「镜中双生」。先选要锁住的底牌，再秘密保留两张候选之一。练习下拉框还能指定黑市拍卖、双城河流等首手事件。
-- **正式对局**：好友局或练习的「正式节奏」从 2 灵感开始。每参与两手回 1，最多 4。每手一招，绝活花 2，隔一手再用；大招花 4，每场一次。第 4 手后选择进化，第 8 手后选加成，12 手后按剩余筹码减去累计买入排名。
+- **节奏**：练习默认与好友局一样从 2 点灵感起步。每参与一手且未出招，结算回 1 点，上限 4。每手限一招，绝活消耗 1 或 2 点，使用后隔一手才能再用；大招消耗 4 点，每场一次。练习时也可选满灵感或指定首手事件。
+- **取舍**：强力换牌或预知会限制当街加注；情报技能只提供局部信息。擂台需自愿参加，未获应战或炼金失败时退还实际消耗，但本手不可重试。逆命师可持两张不同的 A–8 低牌，在无事件的翻牌前首次行动时开启高低分池。
+- **赛程**：第 4 手后选择进化，第 8 手后选加成，12 手后按剩余筹码减去累计买入排名。
 - **酒馆事件**：每手骚动 +1；全下、河牌反加、三人以上摊牌额外 +1，单手最多 +2。满 4 后投票，连续两手不会重复触发。奖励从全场共享的有限酒馆金中支付。
 - **看牌**：甲桌在绿绒布中央，双牌面的乙桌在上方，结算时随赢家一起展示。职业牌可打开招式和事件说明，选项按钮直接执行。绿色文字为私人信息，聊天的「动态」保留公共记录。
 
-职业说明在 `shared\catalog.json`，选职与牌桌在 `public\career-ui.mjs`，规则与选择由 `backend\career.py` 和 `backend\career_skills.py` 管理。`art-previews\v20-careers` 中有实际界面截图。
+职业说明与消耗在 `shared\catalog.json`，选职与牌桌在 `public\career-ui.mjs`。`backend\career.py` 管赛程与选择，`career_events.py` 管投票、拍卖等事件，`career_skills.py` 管技能条件和执行。
 
-### 自由技能 · v19
-
-首页默认是「普通德扑」。切换到「自由技能」后再点「技能练习」或「创建娱乐房」。加入已有房间时跟随房主创建时的模式。角色技能与外观独立，不用换装。
-
-每手重新获得 3 能量。轮到自己时点左上角「娱乐技能」，可用的招式会亮起。每招每手限一次，可组合 2 点技能和 1 点表演。选目标或牌面即发动，不重置 40 秒行动倒计时。暗加注、投保下注和被迫全下会直接结算行动，其他情况下仍需正常操作。
-
-| 技能 | 能量 | 时机 | 效果 |
-| --- | --- | --- | --- |
-| 私家侦探 | 2 | 翻牌、转牌 | 私看一人的两张底牌花色，对方收到红字警告。 |
-| 占卜师 | 3 | 翻牌、转牌 | 私看下一张公共牌，之后换牌不改变预言。 |
-| 测谎专家 | 2 | 转牌、河牌 | 私下得到目标当前是否两对及以上的答案。 |
-| 千面魔术师 | 3 | 转牌、河牌 | 暗加注总额最多为发动前底池，不可隐藏全下。面对暗注只能弃牌或盲跟，盲跟立即扣款，每人跟注后才揭晓金额。 |
-| 虚张声势 | 2 | 翻牌后 | 公开一张底牌。无人摊牌获胜时，系统奖励有效底池的 25%。 |
-| 戏精影帝 | 1 | 翻牌后 | 模仿查牌、占卜或老千换牌的广播与特效，无实际效果。 |
-| 收税官 | 2 | 翻牌、转牌 | 自己行动完，本街只能过牌、跟注或弃牌。 |
-| 保险经纪 | 3 | 全下或跟注全下前 | 投保与下注一起执行。摊牌未赢任何池，系统赔付有效投入的 35%。 |
-| 赏金猎人 | 2 | 翻牌前、翻牌 | 标记一名对手。自己赢池且目标曾投入筹码，从其结算余额拿走最多 2 个大盲。 |
-| 顺手牵羊 | 3 | 翻牌前 | 与未弃牌对手各随机交换一张底牌，其他人看不到新牌。 |
-| 老千洗牌手 | 3 | 翻牌 | 明弃一张底牌，私下从牌堆顶摸一张。 |
-| 赌命狂徒 | 2 | 翻牌前 | 未弃牌者额外投入 2 个大盲，不抵跟注。不足时全下，照常计算边池。 |
-
-奖励和赔付均向下取整，退还未被跟注的筹码后再计算，不扣赢家奖金。点「聊天 · 动态」查看本桌广播和结算。桌上显示的暗注前余额和底池是快照，不是当前扣款数。
+### 场景与牌桌
 
 首页第一幕是「西雅图雨夜咖啡馆」。当前 v08 保留 v07 的明亮城市灯光（窗灯比原画平均亮约 30%，带暖色像素光晕），闪烁节奏回到每扇窗约每秒一次可见变化（稳定微闪、慢速跳闪或短暂熄灭），11 盏塔顶红色航空警示灯各自按节奏闪烁。轮船速度减半，约 2 分钟（119 秒）从左侧玻璃外横穿三块玻璃后再循环。呼吸只抬起动物自身像素，窗框、阳台栏杆、立柱、窗台和花箱都会正确遮挡轮船与倒影。右下角可以暂停或进入「沉浸欣赏」，按 `Esc` 返回菜单；若按钮显示「播放动效」，点击即可开启。若刷新后恢复到原牌局，先离桌回首页。
 
-第二幕是「西雅图夜湾」。牌桌后方复用首页的窗灯、雨滴、月光和航行的邮轮，沿用首页的暂停设置。`D` 表示当前庄家。点「聊天 · 动态」展开聊天，点「调额」展开加注滑杆、手动金额和预设。手机转回竖屏会显示旋转提示；联机牌局继续计时，转回横屏可继续操作。
+入座后，点房间码旁的**「场景 ▾」**，可在「西雅图雨夜」「西雅图晴天」「拉斯维加斯赌场」「成都麻将馆」之间切换。[四景动态预览](art-previews/v21-backdrops/scenes.webp)。背景选择仅影响自己的画面，浏览器会记住选择。动效开关与首页共用，暂停动画不会暂停牌局计时。
+
+两幅西雅图场景是同一家猫狗咖啡馆的昼夜两景：全景落地窗外是太空针塔、海湾和缓缓驶过的渡轮（雨夜有城市灯火、雨丝和玻璃水珠，晴天有雪山、海鸥和水面闪光）。窗前猫爬架上睡着橘猫和黑白长毛猫，绿色窗台软垫上睡着柴犬、Labradoodle 和窝里的约克夏。熟睡时身体随呼吸起伏；它们会轮流醒来：先迷糊睁眼，再抬头张望，然后橘猫和柴犬、Labradoodle 打哈欠，黑白猫舔爪，约克夏连叫几声，最后慢慢睡回去。赌场有巡场侍者、酒廊客人和老虎机玩家；麻将馆有出牌和喝茶的牌友、送茶人和庭院行人。背景人物和宠物不占牌桌座位。
+
+`D` 表示当前庄家。点「聊天 · 动态」展开聊天，点「调额」展开加注滑杆、手动金额和预设。手机转回竖屏会显示旋转提示；联机牌局继续计时，转回横屏可继续操作。
 
 点玩家、手牌、筹码或底池可放大查看，再点放大框或按 `Esc` 收起。筹码堆表示余额，桌面金色数字表示本轮下注，名牌和左下角的「投入」表示本手累计入池额。每次扣款时，实际扣除的金额会加粗浮现并淡出。结算时退回未跟注部分，下一手重新累计。
 
@@ -107,35 +108,49 @@ $env:PORT = "3100"
 <a id="code-map"></a>
 ## 代码导图 · Code map
 
+**先跟一次加注。** 在 [table-controls.mjs](public/table-controls.mjs) 找到 `submitAction`，再读 [Room.apply_command](backend/game_room.py) 和 [PokerTable.act](backend/table.py)。本街已投入 20、加注到 80，实际只扣 60。服务端按座位调用 `view_for(pid)`，[applyTableState](public/client-state.mjs) 接收快照，[room-ui.mjs](public/room-ui.mjs) 显示余额、投入和高亮。
+
 ```mermaid
 flowchart TD
   subgraph UI["浏览器 · Browser / public"]
-    App["界面入口 · app.mjs"]
-    Views["牌桌与场景 · Table and scenery<br/>room-ui.mjs · unified-scene.mjs"]
+    App["入口 · Entry<br/>app.mjs"]
+    Controls["输入 · Controls<br/>table-controls.mjs · dialogs.mjs · editor-ui.mjs"]
+    Views["牌桌与场景 · Views<br/>room-ui.mjs · room-scene.mjs · backdrops"]
     Client["连接与状态 · Connection and state<br/>client.mjs · client-state.mjs"]
+    Controls --> App
     App --> Views
     App <--> Client
   end
   subgraph Python["Python 服务端 · Backend"]
     Server["HTTP / WebSocket<br/>server.py"]
-    Rooms["房间与计时 · Rooms and timers<br/>rooms.py"]
-    Bots["机器人决策 · Bot decisions<br/>bots.py"]
-    Table["牌局状态机 · PokerTable<br/>table.py"]
+    Rooms["会话与房间 · Registry<br/>rooms.py"]
+    Room["单桌指令 · Room commands<br/>game_room.py"]
+    Turns["轮次与超时 · Timers<br/>turns.py"]
+    Bots["机器人与权益 · Bots and equity<br/>bots.py · strategy.py"]
+    Table["牌局与座位 · PokerTable<br/>table.py · seats.py"]
     Poker["牌型与分池 · Hands and pots<br/>poker.py"]
-    Modes["自由技能与职业 · Party and career<br/>party.py · career.py"]
+    Career["职业 · Career<br/>career.py · career_events.py · career_skills.py"]
+    Coach["教学 · Coaching<br/>coach.py · coach_advice.py"]
     Server <--> Rooms
-    Rooms -->|调度 / Schedule| Bots
-    Bots -->|决策 / Decision| Rooms
-    Rooms -->|act| Table
-    Table -->|view_for| Rooms
-    Modes -->|继承 / Extend| Table
+    Rooms <--> Room
+    Rooms --> Turns
+    Turns <--> Bots
+    Turns -->|act| Table
+    Room -->|act| Table
+    Table -->|view_for| Room
+    Career -->|继承 / Extends| Table
+    Coach -->|继承 / Extends| Table
     Table --> Poker
   end
   Client -->|操作 / Action| Server
   Server -->|可见状态 / Seat view| Client
   Data["共享定义 · Shared definitions<br/>shared/catalog.json"] -->|model.mjs| App
-  Data -->|catalog.py| Modes
+  Data -->|catalog.py| Career
 ```
+
+**模块边界：** `rooms.py` 决定会话属于哪张桌，`game_room.py` 决定这个座位能做什么，`turns.py` 决定何时轮到谁。`table.py` 和 `poker.py` 决定钱怎么扣、牌怎么比、底池怎么分。浏览器不会另算赢家。首页与牌桌共用 `unified-scene.mjs` 的动画时钟，具体背景在 `public\backdrops`。
+
+**协作：** [AGENTS.md](AGENTS.md) 按任务列出入口、必须保持的约定和最小测试。[工程评审](docs/engineering-review.md#中文)记录可复现的问题、已采取的改动和单进程架构的边界。
 
 ## 开发命令
 
@@ -154,7 +169,22 @@ npm test          # 后端与前端单元测试
 npm run test:e2e  # 使用真实浏览器测试玩家流程
 ```
 
-网页静态文件修改后刷新浏览器即可。默认浏览器测试优先使用本机 Edge/Chrome；如果二者都没有，先运行 `npx playwright install chromium`。
+修改 `public` 后刷新浏览器即可。修改 `backend` 或 `shared\catalog.json` 后须重启 Python，后者还要刷新浏览器。Playwright 会独占 `127.0.0.1:4319`，优先使用本机 Edge/Chrome；如果二者都没有，先运行 `npx playwright install chromium`。
+
+只改一个模块时可缩小范围。示例：
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_server.py
+node --test .\tests\client-state.test.mjs
+npm.cmd run test:e2e -- room.spec.mjs
+```
+
+**维护离线导图。** 在 `art-previews\code-map.html` 的 `map-data` 中编辑双语职责、流程和测试名称。文件新增、移动或函数行号变化后运行以下命令。工具只重写 `source-lines` 数据块，不改手写说明。
+
+```powershell
+node .\tools\code-map.mjs --write
+node .\tools\code-map.mjs --check
+```
 
 Windows 下用 `.\tools\prepare-unified-scene.ps1` 从完整原画重新生成当前资源。所有图层统一在 1280×720 坐标内，复用绘图缓冲，不预加载整屏视频帧。当前底图与图片纹理约 6.75 MiB，复用缓冲约 5 MiB，合计约 11.7 MiB，不含浏览器、主画布、JS 对象及平台缓存。`node tools\inspect-scene.mjs` 会把呼吸变化像素、栏杆遮挡和窗灯闪烁的放大诊断图输出到 `art-previews\v08-bright-calm-lights\analysis`。旧的 `prepare-pet-assets.ps1` 是 v03 对照流程，不用于当前首页。
 
@@ -177,7 +207,7 @@ $env:PORT = "3200"
 |---|---|
 | `art-source` | `v04-unified` 保存完整原画、全景动作版本和 `07-pets-removed.png` 无宠物底图；`v09-room` 保存牌桌原画；`v13-mockup-style` 保存当前牌桌原画、8 位常客的两姿势图、荷官与空椅、J/Q/K 人像和参考效果图（`v11`/`v12` 为上一版画风，保留对照）（上一版角色移到 `archive\v10-characters-retired`）；`concepts` 保存最早三张设计图，其他旧源图保留对照 |
 | `public\assets\v06` | 当前底图、带动物遮罩的动作区、原画船与热气、月光区域、含栏杆的玻璃遮罩、整窗灯光与红色信号灯数据及场景坐标 |
-| `public\assets\room` | `low-table.png` 是横屏透明圆桌，旧背景 `tavern.png` 与旧桌图保留作对照 |
+| `public\assets\room` | 四幅牌桌背景 `seattle-rain.png`、`seattle-sun.png`、`las-vegas.png`、`chengdu.png`；咖啡馆昼夜宠物图集 `seattle-rain-pets.png`、`seattle-sun-pets.png`（每只 4 个姿态），共用的玻璃遮罩 `seattle-glass.png` 与渡轮 `seattle-ferry.png`，场景缩略图 `seattle-*-thumb.png`；背景人物 `room-guests.png`，透明圆桌 `low-table.png` |
 | `public\assets\characters` | 角色像素图集 `characters.png` 与坐标 `characters.json`（由 `prepare-characters.ps1` 生成） |
 | `public\fonts` | 界面像素字体 Fusion Pixel（12px 简体中文，SIL OFL 1.1 开源授权；授权文本 `OFL-fusion-pixel.txt` 与 `LICENSES` 一起保留） |
 | `art-previews` | 固定保留的效果截图与导出的动态预览，按版本分目录 |
@@ -189,7 +219,7 @@ $env:PORT = "3200"
 
 ## 数据保存范围
 
-昵称、外观、三个造型保存在此浏览器的 localStorage。座位身份保存在各标签页的 sessionStorage，刷新可重连。牌局、聊天和筹码保存在服务器内存，服务器重启会重置。不要把自己的浏览器存储发给别人。
+昵称、外观、三个造型、AI 难度、背景与动效偏好保存在此浏览器的 `localStorage`。座位身份保存在各标签页的 `sessionStorage`，刷新可重连。断线保留座位；主动离席会弃牌，当手派彩后释放座位。换房清空草稿和调额，不影响个人偏好。牌局、聊天和筹码保存在服务器内存，重启会重置。不要把自己的浏览器存储发给别人。
 
 这是验证玩法与美术方向的 MVP，不包含账号系统、云存档、语音、公网匹配或付费内容。
 

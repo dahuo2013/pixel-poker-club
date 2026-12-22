@@ -1,8 +1,9 @@
 from math import floor
 from secrets import choice, randbelow
 
-from .catalog import CATALOG
-from .poker import evaluate_hand
+from .poker import draw_hint, evaluate_hand
+from .seats import hand_positions
+from .strategy import BTN, CO, HJ, OPEN, PREMIUM, RERAISE_LATE, UTG, equity_vs_ranges, hand_code
 
 STYLES = (("小雨", 1), ("老海", 3), ("玛格丽特", 6), ("阿哲", 2), ("老K", 7),
           ("林夏", 4), ("奥蒂斯", 5), ("普丽娅", 8), ("老海的徒弟", 3))
@@ -12,21 +13,6 @@ def bot_profile(players, index):
     used = {p.name for p in players}
     name, character = next((item for item in STYLES if item[0] not in used), STYLES[index % len(STYLES)])
     return {"name": name, "avatar": {"character": character}}
-
-
-def try_party_skill(table, player):
-    if randbelow(100) >= 20:
-        return
-    options, _ = table.options(player)
-    skills = [key for key in options if key != "insurance"]
-    if not skills:
-        return
-    skill = choice(skills)
-    option = options[skill]
-    table.use_skill(player.id, {
-        "skill": skill, "target": choice(option["targets"]) if option.get("targets") else None,
-        "card": randbelow(2), "effect": choice(list(CATALOG["EFFECTS"])), "amount": option.get("min"),
-    })
 
 
 def try_career(table, player):
@@ -48,7 +34,7 @@ def try_career(table, player):
         return
 
 
-def choose_bot_action(table):
+def basic_bot_action(table):
     player = table.player(table.to_act)
     legal = table.legal_actions(table.to_act)
     if not legal:
@@ -65,8 +51,6 @@ def choose_bot_action(table):
         category = evaluate_hand(player.cards + board).score[0]
         strength = min(0.96, 0.2 + category * 0.18 + high / 150)
     roll = randbelow(100) / 100
-    if table.secret:
-        return ("call" if roll < strength + 0.18 else "fold"), None
     price = legal["callAmount"] / max(1, table.pot + legal["callAmount"])
     if legal["canCall"] and price > strength * 0.65 and roll > strength * 0.8:
         return "fold", None
@@ -74,3 +58,162 @@ def choose_bot_action(table):
         target = table.current_bet + max(table.big_blind, floor(table.pot * 0.45))
         return "raise", min(legal["maxRaiseTo"], max(legal["minRaiseTo"], target))
     return normal, None
+
+
+def _preflop(table, player, positions, price, hard):
+    pos = positions[player.id]
+    code = hand_code(player.cards)
+    bb, target = table.big_blind, table.current_bet
+    raises = [i for i, (_, _, a, _) in enumerate(table.hand_actions) if a == "raise"]
+    last = raises[-1] if raises else -1
+    callers = sum(a == "call" for _, _, a, _ in table.hand_actions[last + 1:])
+    if not raises:
+        opening = OPEN.get(pos, UTG)
+        if callers:
+            isolate = UTG
+            if pos in ("BTN", "CO"):
+                isolate = CO if hard and callers <= 2 else HJ
+            if code in isolate:
+                size = 3 + callers + int(pos in ("SB", "BB"))
+                if hard and code in RERAISE_LATE:
+                    size += 1
+                return "raise", size * bb
+            if code in CO and (len(code) == 2 or code.endswith("s")) and price <= 0.33:
+                return "call", None
+        elif code in opening:
+            return "raise", round(bb * (3 if pos == "SB" else 2.5))
+        return "fold", None
+
+    raiser = positions[table.hand_actions[last][1]]
+    late = raiser in ("CO", "BTN", "SB")
+    if len(raises) >= 2 or target >= 8 * bb:
+        if code in PREMIUM:
+            if hard and target >= 24 * bb and code not in {"AA", "KK"}:
+                return "call", None
+            return "raise", min(player.chips + player.bet, max(3 * target, 20 * bb))
+        if code in RERAISE_LATE and (target <= 11 * bb or price < 0.22):
+            return "call", None
+        if hard and price < 0.14 and code in CO:
+            return "call", None
+        return "fold", None
+
+    if code in (RERAISE_LATE if hard and late else PREMIUM):
+        out_of_position = pos in ("SB", "BB") and raiser != "SB"
+        return "raise", target * ((4 if out_of_position else 3) + callers)
+    if hard and late and not callers and code in {"A5s", "A4s"} and target <= 3 * bb and randbelow(100) < 28:
+        return "raise", 4 * target
+    if hard and pos == "BB" and target <= 2 * bb and late and price <= 0.25:
+        if code.endswith("s") or code.startswith(("A", "K")):
+            return "call", None
+    if pos == "BB" and target <= 3 * bb:
+        defend = BTN if late else CO
+    elif pos == "SB" or target > 4 * bb:
+        defend = RERAISE_LATE
+    else:
+        defend = HJ if late else UTG
+    if code in defend and (price <= 0.45 or code in RERAISE_LATE):
+        return "call", None
+    return "fold", None
+
+
+def _medium_postflop(table, player, opponents, price):
+    board = table.visible_board
+    score = evaluate_hand(player.cards + board).score
+    draw = draw_hint(player.cards, board)
+    pair = score[0] == 1 and any(c % 13 + 2 == score[1] for c in player.cards)
+    top = pair and score[1] >= max(c % 13 + 2 for c in board)
+    strong = score[0] >= 2 and (len(board) < 5 or score > evaluate_hand(board).score)
+    roll = randbelow(100)
+    if price:
+        if strong and roll < 35:
+            return "raise", 0.6
+        if strong or (top and price <= 0.36) or (pair and price < 0.2) or (draw and price <= 0.24):
+            return "call", None
+        return "fold", None
+    if strong or (top and roll < 68) or (draw and len(opponents) == 1 and roll < 22):
+        return "raise", 0.55
+    return "check", None
+
+
+def _opponent_ranges(table, positions, opponents):
+    ranges = {}
+    pressure = {}
+    raises = 0
+    for street, pid, action, _ in table.hand_actions:
+        if street != "preflop":
+            if action in ("raise", "call"):
+                previous = pressure.get(pid, (0, 1))[1]
+                weight = min(5, previous + 2) if action == "raise" else 2
+                pressure[pid] = ({"flop": 3, "turn": 4, "river": 5}[street], weight)
+            continue
+        if action == "raise":
+            raises += 1
+            ranges[pid] = OPEN.get(positions[pid], UTG) if raises == 1 else RERAISE_LATE
+        elif action == "call" and raises:
+            ranges[pid] = UTG if raises > 1 else BTN if positions[pid] == "BB" else CO
+    return [(ranges.get(p.id), *pressure.get(p.id, (0, 1))) for p in opponents]
+
+
+def _hard_postflop(table, player, opponents, positions, price):
+    board = table.visible_board
+    ranges = _opponent_ranges(table, positions, opponents)
+    equity = equity_vs_ranges(player.cards, board, ranges)
+    raises = [(street, pid) for street, pid, action, _ in table.hand_actions if action == "raise"]
+    bets = sum(street == table.phase for street, _ in raises)
+    initiative = bool(raises and raises[-1][1] == player.id)
+    last = not any(p.id in table.pending for p in opponents)
+    multi = len(opponents) > 1
+    draw = draw_hint(player.cards, board)
+    roll = randbelow(100)
+    if price:
+        margin = (0.06 if multi else 0.02) + (0 if last else 0.04)
+        if bets > 1 or price > 0.35:
+            margin += 0.1
+        if equity > (0.89 if bets > 1 else 0.77) and roll < 82:
+            return "raise", 0.72
+        if equity >= price + margin or (draw and equity >= price and price <= 0.25 and bets == 1):
+            return "call", None
+        return "fold", None
+
+    if equity >= 0.6 or (last and not multi and equity > 0.56):
+        return "raise", 0.9 if equity > 0.78 else 0.55
+    if multi and equity >= 0.48 and evaluate_hand(player.cards + board).score[0] >= 2:
+        return "raise", 0.5
+    if not multi and not opponents[0].all_in:
+        if draw and equity > 0.22 and roll < (48 if last else 24):
+            return "raise", 0.6
+        if initiative and table.phase == "flop" and roll < (64 if last else 40):
+            return "raise", 0.33
+        if last and equity < 0.18 and roll < 12:
+            return "raise", 0.7
+    return "check", None
+
+
+def choose_bot_action(table, level="medium"):
+    """Return an intent only. PokerTable.act validates and charges it like a human bet."""
+    if level == "easy":
+        return basic_bot_action(table)
+    player = table.player(table.to_act)
+    legal = table.legal_actions(player.id)
+    opponents = [p for p in table.players if p.live and p is not player]
+    cost = legal["callAmount"]
+    # A short stack cannot win the part of a side pot above its own contribution.
+    pot = sum(min(p.total_bet, player.total_bet + cost) for p in table.players) if cost else table.pot
+    price = cost / (pot + cost)
+    positions = hand_positions(table.players, table.dealer_seat)
+    if table.phase == "preflop":
+        action, target = _preflop(table, player, positions, price, level == "hard")
+    else:
+        if len(table.board) == 5 and evaluate_hand(table.board).score == (8, 14):
+            return ("call" if cost else "check"), None
+        if level == "hard":
+            action, fraction = _hard_postflop(table, player, opponents, positions, price)
+        else:
+            action, fraction = _medium_postflop(table, player, opponents, price)
+        if action == "raise":
+            target = player.bet + cost + round((pot + cost) * fraction)
+    if action == "raise" and legal["canRaise"]:
+        return "raise", max(legal["minRaiseTo"], min(target, legal["maxRaiseTo"]))
+    if legal["canCheck"]:
+        return "check", None
+    return ("fold" if action == "fold" else "call"), None

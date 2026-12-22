@@ -1,5 +1,5 @@
 export const ROOM_HEIGHT = 720;
-export const CHARACTER_PIXEL = 1.5;
+export const CHARACTER_PIXEL = 2;
 export const FELT_MARGIN = 18;
 export const TABLE = { width: 1280, cx: 640, cy: 719, rx: 910, ry: 261, rim: 3.6 };
 

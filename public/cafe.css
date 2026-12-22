@@ -22,7 +22,6 @@
 .cafe-loader > i { height: 1px; width: 86px; background: linear-gradient(90deg, transparent, #cead70, transparent); }
 .cafe-scene[data-status="ready"] .cafe-loader { opacity: 0; visibility: hidden; }
 .at-home { background: #101318; }
-.at-home #skyline, .at-home > .ambient-vignette { display: none; }
 .at-home .app-shell { max-width: none; padding: 0 clamp(24px, 2vw, 48px); }
 .at-home .site-header { height: 88px; border-bottom: 0; position: relative; z-index: 3; }
 .at-home .brand-mark { width: 35px; height: 39px; font-size: 28px; border-color: #bfa4755c; background: #30291f80; box-shadow: inset 0 0 0 3px #241f1a60; }
@@ -48,6 +47,16 @@
 .cafe-enter > span:first-child { font-size: 13px; }
 .cafe-enter > span:nth-child(2) { margin-right: auto; margin-left: 13px; }
 .cafe-enter > span:last-child { color: #5b492d; font-size: 17px; }
+.bot-level { display: grid; grid-template-columns: auto repeat(3, 1fr); align-items: center; gap: 3px;
+  margin-bottom: 7px; padding: 3px; background: #181617eb; border: 1px solid #816443; border-radius: 4px; }
+.bot-level b { padding: 0 5px; font: 12px var(--pixel-font); color: #f4dbad; white-space: nowrap; }
+.bot-level label { position: relative; cursor: pointer; }
+.bot-level input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bot-level span { display: block; padding: 7px 0; border-radius: 3px; text-align: center;
+  font: 13px var(--pixel-font); color: #d8c6ac; background: #372c24; }
+.bot-level label:hover span { background: #50402d; }
+.bot-level input:checked + span { color: #271905; background: #f2c374; box-shadow: inset 0 -3px #bb8443; }
+.bot-level input:focus-visible + span { outline: 2px solid white; }
 .scene-secondary-actions { display: flex; align-items: center; justify-content: center; gap: 19px; margin: 14px 0 0; min-height: 27px; }
 .scene-secondary-actions > button { color: #c1b39b; padding: 6px 0; font-size: 11px; letter-spacing: .5px; }
 .scene-secondary-actions > button:hover { color: #f1d6a6; }

@@ -77,7 +77,7 @@ test('showdown highlights the winning five and lets each tied hand be viewed sep
   await expect(page.locator('.winning-card')).toHaveCount(0);
 });
 
-test('the room reuses the café’s animated lights and moving ferry across renders', async ({ page }) => {
+test('rainy Seattle keeps its animated windows and moving ferry across table updates', async ({ page }) => {
   const { publish } = await fullTable(page, 5);
   const window = page.locator('.room-background canvas');
   await expect(window).toHaveAttribute('data-ferry-x', /\d+/);
@@ -86,16 +86,192 @@ test('the room reuses the café’s animated lights and moving ferry across rend
       .every((value, i) => i % 4 !== 3 || value === 255));
   expect(bottomEdge).toBe(true);
   const x = Number(await window.getAttribute('data-ferry-x'));
-  const lights = () => window.evaluate(async canvas => {
-    const blobs = await (await fetch('/assets/v06/city-lights.json')).json();
-    const ctx = canvas.getContext('2d');
-    return blobs.filter(blob => blob.k === 'w').map(({p}) => ctx.getImageData(p[0] - 300, p[1], 1, 1).data[0]);
+  const lights = () => window.evaluate(canvas => {
+    // Downtown, between the cat tree and the first mullion.
+    const { data } = canvas.getContext('2d').getImageData(151, 50, 73, 49);
+    const windows = [];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 180 && data[i] > data[i + 2] + 40) windows.push(i);
+    }
+    return windows;
   });
   const first = await lights();
+  expect(first.length).toBeGreaterThan(30);
   publish(1400);
   await expect.poll(async () => Number(await window.getAttribute('data-ferry-x'))).toBeGreaterThan(x + 5);
   expect(await lights()).not.toEqual(first);
   await expect(page.locator('#cafe-stage')).toHaveAttribute('data-motion', 'hidden');
+});
+
+test('both Seattle cafés animate the bay only through the glass', async ({ page }) => {
+  await page.goto('/health');
+  const results = await page.evaluate(async () => {
+    const { loadBackdrop } = await import('/room-backdrops.mjs');
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    ctx.canvas.width = 640;
+    ctx.canvas.height = 270;
+    // The enlarged panes now show moving water where the wooden bench and floor used to be.
+    const regions = [[160, 130, 55, 26], [540, 130, 45, 26],
+      [228, 30, 4, 110], [84, 72, 14, 22], [0, 0, 55, 200], [600, 0, 40, 200], [0, 204, 640, 66]];
+    const results = [];
+    for (const id of ['seattle-rain', 'seattle-sun']) {
+      const draw = await loadBackdrop(id);
+      draw(ctx, 0);
+      const original = regions.map(rect => ctx.getImageData(...rect).data);
+      for (const time of [47, 88]) {
+        draw(ctx, time);
+        results.push([id, ...regions.map((rect, i) =>
+          ctx.getImageData(...rect).data.filter((v, j) => v !== original[i][j]).length)]);
+      }
+    }
+    return results;
+  });
+  for (const [id, left, right, ...still] of results) {
+    expect(left, `${id} left pane`).toBeGreaterThan(200);
+    expect(right, `${id} right pane`).toBeGreaterThan(200);
+    expect(still, `${id} interior`).toEqual([0, 0, 0, 0, 0]);
+  }
+});
+
+test('the five café pets breathe while asleep and wake to yawn, lick or bark', async ({ page }) => {
+  await page.goto('/health');
+  const results = await page.evaluate(async () => {
+    const { loadBackdrop, CAFE_PETS, sampleCafePet } = await import('/room-backdrops.mjs');
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    ctx.canvas.width = 640;
+    ctx.canvas.height = 270;
+    // The painter quantises time to 15 fps ticks; sample at the middle of each tick.
+    const find = (pet, after, test) => {
+      for (let tick = Math.ceil(after * 15); tick < 1800; tick++) {
+        if (test(sampleCafePet(pet.id, tick / 15))) return (tick + 0.5) / 15;
+      }
+      throw new Error(`${pet.id} never reached the expected pose`);
+    };
+    const changed = (a, b, threshold = 30) => b.filter((v, i) => Math.abs(v - a[i]) > threshold).length;
+    const results = [];
+    for (const id of ['seattle-rain', 'seattle-sun']) {
+      const draw = await loadBackdrop(id);
+      for (const pet of CAFE_PETS) {
+        const sample = (time, rect) => {
+          draw(ctx, time);
+          return ctx.getImageData(...rect).data;
+        };
+        // The middle of the sleeping body is all fur, so only breathing can change it.
+        const [top, bottom] = pet.body.sleep;
+        const height = bottom - top;
+        const middle = [pet.x + Math.floor(pet.width * 0.35), pet.y + top + Math.floor(height * 0.35),
+          Math.floor(pet.width * 0.3), Math.max(3, Math.floor(height * 0.25))];
+        const whole = [pet.x, pet.y, pet.width, pet.height];
+        const rest = find(pet, 0, s => s.pose === 'sleep' && s.lift === 0);
+        const later = find(pet, rest + 3, s => s.pose === 'sleep' && s.lift === 0);
+        const inhale = find(pet, 0, s => s.pose === 'sleep' && s.lift > 0);
+        const action = find(pet, 0, s => s.pose === 'action');
+        results.push([id, pet.id,
+          changed(sample(rest, middle), sample(later, middle), 0),
+          changed(sample(rest, middle), sample(inhale, middle), 0),
+          changed(sample(rest, whole), sample(action, whole))]);
+      }
+    }
+    return results;
+  });
+  for (const [id, pet, still, breath, action] of results) {
+    expect(still, `${id} ${pet} at rest`).toBe(0);
+    expect(breath, `${id} ${pet} breathing`).toBeGreaterThan(20);
+    expect(action, `${id} ${pet} action pose`).toBeGreaterThan(300);
+  }
+});
+
+test('casino and teahouse guests gesture at their seats and walk through the aisle', async ({ page }) => {
+  await page.goto('/health');
+  const results = await page.evaluate(async () => {
+    const { loadBackdrop } = await import('/room-backdrops.mjs');
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.canvas.width = 640;
+    ctx.canvas.height = 270;
+    const results = [];
+    for (const [id, arm, gestureAt, passingAt] of [
+      ['las-vegas', [4, 146, 37, 29], 1.2, 3.5],
+      ['chengdu', [128, 144, 40, 30], 0.6, 2.1],
+    ]) {
+      const draw = await loadBackdrop(id);
+      const sample = (rect, t) => {
+        draw(ctx, t);
+        return ctx.getImageData(...rect).data;
+      };
+      const changes = (rect, t) => {
+        const first = sample(rect, 0);
+        return sample(rect, t).filter((v, i) => Math.abs(v - first[i]) > 24).length;
+      };
+      results.push([id, changes(arm, gestureAt), changes([300, 178, 40, 35], passingAt)]);
+    }
+    return results;
+  });
+  for (const [id, gesture, passing] of results) {
+    expect(gesture, `${id} seated gesture`).toBeGreaterThan(100);
+    expect(passing, `${id} walking guest`).toBeGreaterThan(250);
+  }
+});
+
+test('scene picker keeps the same hand, animates each setting and remembers pause and selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const { publish } = await fullTable(page, 5);
+  const stage = page.locator('.room-stage');
+  const canvas = stage.locator('.room-background canvas');
+  const picker = page.getByRole('button', { name: '切换牌桌背景' });
+  const cards = await page.getByTestId('my-cards').textContent();
+  const signature = rect => canvas.evaluate((el, region) => {
+    const { data } = el.getContext('2d').getImageData(...region);
+    let hash = 0;
+    for (const value of data) hash = Math.imul(hash ^ value, 16777619);
+    return hash;
+  }, rect);
+  const grid = await stage.evaluate(root => {
+    const table = root.querySelector('.room-table img');
+    const backdrop = root.querySelector('.room-background canvas');
+    const sprite = root.querySelector('.room-figure.is-pose canvas');
+    return [table.clientWidth / table.naturalWidth, backdrop.clientWidth / backdrop.width, sprite.clientHeight / sprite.height];
+  });
+  expect(grid[1]).toBe(grid[0]);
+  expect(grid[2]).toBeCloseTo(grid[0], 1);
+  await expect(stage).toHaveAttribute('data-backdrop', 'seattle-rain');
+  const scenes = [
+    ['seattle-sun', [72, 20, 500, 42], [160, 130, 60, 26]],
+    ['las-vegas', [0, 22, 66, 77], [268, 120, 68, 44]],
+    ['chengdu', [10, 35, 86, 72], [205, 65, 170, 94]],
+  ];
+  for (const [id, upper, lower] of scenes) {
+    await picker.click();
+    await expect(page.locator('[data-backdrop-choice]')).toHaveCount(4);
+    await page.locator('[data-backdrop-choice] img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+    await page.locator(`[data-backdrop-choice="${id}"]`).click();
+    await expect(stage).toHaveAttribute('data-backdrop', id);
+    await expect(page.getByTestId('my-cards')).toHaveText(cards);
+    const before = await Promise.all([signature(upper), signature(lower)]);
+    await expect.poll(async () => {
+      const after = await Promise.all([signature(upper), signature(lower)]);
+      return after.every((value, i) => value !== before[i]);
+    }).toBe(true);
+  }
+  await page.setViewportSize({ width: 667, height: 375 });
+  await picker.click();
+  await page.getByRole('button', { name: /暂停动效/ }).click();
+  await expect(stage).toHaveAttribute('data-room-motion', 'paused');
+  await page.keyboard.press('Escape');
+  const area = [0, 0, 640, 200];
+  const paused = await signature(area);
+  publish(1450);
+  await expect(page.locator('.pot-chips')).toHaveAttribute('data-chips', '1450');
+  await page.waitForTimeout(350);
+  expect(await signature(area)).toBe(paused);
+  await page.reload();
+  await expect(stage).toHaveAttribute('data-backdrop', 'chengdu');
+  await expect(stage).toHaveAttribute('data-room-motion', 'paused');
+  await picker.click();
+  await expect(page.locator('[data-backdrop-choice="chengdu"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /播放动效/ }).click();
+  await page.locator('[data-backdrop-choice="seattle-rain"]').click();
+  await expect(stage).toHaveAttribute('data-backdrop', 'seattle-rain');
+  await expect(stage).toHaveAttribute('data-room-motion', 'playing');
 });
 
 test('balances and the pot render independently, even with a live bet and at zero', async ({ page }) => {

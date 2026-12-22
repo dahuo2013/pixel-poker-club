@@ -18,7 +18,6 @@
 }
 
 body.in-room { background: #0b1324; }
-.in-room #skyline, .in-room > .ambient-vignette { display: none; }
 .in-room .site-header { border-bottom-color: #c9a46c1f; font-family: var(--pixel-font); }
 .in-room .brand-mark { border-color: #bfa4755c; background: #30291f80; box-shadow: inset 0 0 0 3px #241f1a60; }
 .in-room .brand-type { color: #f1e2c2; }
@@ -71,12 +70,29 @@ body.in-room { background: #0b1324; }
 .seat-hud { position: absolute; inset: 0; overflow: hidden; }
 .room-overlay .action-dock { pointer-events: auto; }
 .room-background canvas, .room-table img { display: block; width: 100%; height: 100%; image-rendering: pixelated; user-select: none; }
-.room-background canvas { height: 72%; }
+.room-background canvas { height: 75%; object-fit: cover; object-position: center 46%; }
+/* Keep the skyline above the players, cropping mostly floor on wide displays. */
+.room-stage[data-backdrop^="seattle-"] .room-background canvas { object-position: 41% 22%; }
 .room-background::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(#050b1999, transparent 13% 41%, #100d1a99 62%, #100b11 72%),
-    radial-gradient(ellipse 70% 65% at 50% 35%, transparent 45%, #070b18a8); }
+  background: linear-gradient(#090913ad, transparent 12% 34%, #120f207a 53%, #120d18b3 70%, #100b11 75%),
+    radial-gradient(ellipse 77% 62% at 50% 34%, transparent 45%, #09071191); }
+.room-stage[data-backdrop="seattle-rain"] .room-background::after {
+  background: linear-gradient(#0a0b1a2e, transparent 8% 36%, #100d1c70 50%, #120d18b8 65%, #100b11 75%); }
+.room-stage[data-backdrop="seattle-sun"] .room-background::after {
+  background: linear-gradient(#18304a1f, transparent 8% 36%, #1d2a3870 51%, #101622d4 69%, #0f141c 75%); }
+.room-stage[data-backdrop="las-vegas"] .room-background::after {
+  background: linear-gradient(#14091dcc, #1c073324 14% 30%, #1807209c 48%, #100915bf 74%); }
+.room-stage[data-backdrop="seattle-sun"] .room-figure.is-pose:not(.folded,.winner,.acting) {
+  filter: brightness(calc(var(--light,1) + .09)) drop-shadow(0 2px 2px #192638); }
 .room-table img { position: absolute; inset: 0; filter: drop-shadow(0 10px 10px #100605a6); }
 .arm-layer { position: absolute; inset: 0; mask-size: 100% 100%; mask-repeat: no-repeat; }
+.room-stage[data-backdrop="seattle-rain"] { --bounce: #558aff29; }
+.room-stage[data-backdrop="seattle-sun"] { --bounce: #ffe68e38; }
+.room-stage[data-backdrop="las-vegas"] { --bounce: #ff339143; }
+.room-stage[data-backdrop="chengdu"] { --bounce: #ff92372b; }
+.arm-layer::before { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 27% 17% at 0 75%, var(--bounce), transparent),
+    radial-gradient(ellipse 27% 17% at 100% 75%, var(--bounce), transparent); }
 .room-stage[data-room-status="loading"] :is(.room-figures, .room-table) { visibility: hidden; }
 
 .room-figure, .resting-arms { position: absolute; transform: translate(-50%, -100%); transform-origin: center bottom;
@@ -94,7 +110,7 @@ body.in-room { background: #0b1324; }
 .room-figure.is-pose.departed { opacity: .4; }
 .room-figure.is-custom { filter: brightness(calc(.56 + var(--s) * .3)) saturate(.84) sepia(.14); }
 .room-figure.is-custom.folded { filter: brightness(.36) saturate(.45); animation: none; }
-.avatar-canvas.is-character { image-rendering: auto; }
+.avatar-canvas.is-character:not(.figure-avatar) { image-rendering: auto; }
 
 /* Floating name tags: [name], chips and [last action], outlined pixel text like the mockup. */
 .room-seat > *, .seat-props > * { position: absolute; pointer-events: none; }
@@ -261,14 +277,12 @@ body.in-room { background: #0b1324; }
   pointer-events: auto; background: #483416; border: 1px solid #e2ae57; border-radius: 4px;
   color: #ffe8a7; padding: 6px; white-space: nowrap;
 }
-.room-view:has(.result-banner) :is(.night-feed, .skill-feed, .skill-private) {
+.room-view:has(.result-banner) .night-feed {
   left: auto; right: 1%; max-width: 20%; transform: none;
 }
 @media (max-height: 610px) {
   .room-stage .result-banner { padding: 4px 8px; gap: 5px; font-size: 10px; }
   .room-stage .result-banner .result-star { display: none; }
-  .room-view:has(.result-banner) .skill-feed { top: 65px; }
-  .room-view:has(.result-banner) .skill-private { top: 100px; }
 }
 
 .rotate-phone { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; z-index: 60;
@@ -506,6 +520,43 @@ body.room-immersive { overflow: hidden; }
   .room-immersive .room-stage .pot-chips { width: calc(var(--u) * 86); }
   .room-immersive .room-stage .my-cards .card-rank { font-size: 31cqw; }
   .room-immersive .seat-stack .wager { font-size: 9px; }
+}
+
+.room-toolbar .backdrop-toggle { margin-left: 4px; white-space: nowrap; }
+.room-toolbar .backdrop-toggle span { color: #ffda86; margin-left: 6px; }
+@media (max-width: 1080px) {
+  .room-view:has(.room-stage[data-backdrop^="seattle-"]) .room-social:not(.open) .social-toggle {
+    width: min(8vw, 54px); padding: 3px 2px; white-space: normal; word-break: keep-all; line-height: 1.2;
+  }
+}
+@media (max-width: 640px) {
+  .room-immersive .room-toolbar .pixel-button { white-space: nowrap; padding-inline: 3px; letter-spacing: 0; }
+  .room-immersive .room-toolbar .room-code { letter-spacing: 0; }
+  .room-immersive .room-count .live-dot { display: none; }
+}
+.backdrop-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.backdrop-picker button { overflow: hidden; text-align: left; border-radius: 5px; border: 2px solid #594133;
+  background: #291c17; padding: 0 0 7px; position: relative; line-height: 1.4; }
+.backdrop-picker img { display: block; width: 100%; height: auto; image-rendering: pixelated; margin-bottom: 5px; }
+.backdrop-picker strong, .backdrop-picker small { display: block; padding-inline: 9px; }
+.backdrop-picker strong { font-size: 15px; color: #ffefd6; }
+.backdrop-picker small { font-size: 11px; color: #dfba90; }
+.backdrop-picker button:hover { border-color: #c69d66; }
+.backdrop-picker [aria-pressed="true"] { border-color: #ffcc68; background: #49321c; }
+.backdrop-picker [aria-pressed="true"]::after { content: "当前"; position: absolute; top: 5px; right: 5px;
+  font-size: 12px; color: #23120a; padding: 2px 6px; background: #ffcc68; border-radius: 2px; }
+.simple-dialog:has(.backdrop-picker) .simple-footer { align-items: center; justify-content: space-between;
+  padding-top: 2px; color: #dac0a0; font-size: 12px; }
+@media (max-width: 990px) {
+  .room-toolbar .backdrop-toggle span { display: none; }
+}
+@media (max-height: 570px) {
+  .simple-dialog:has(.backdrop-picker) .modal-heading { padding: 4px 16px; }
+  .simple-dialog:has(.backdrop-picker) :is(.simple-content, .simple-footer) { padding: 5px 16px; }
+  .backdrop-picker { gap: 6px; }
+  .backdrop-picker img { height: clamp(52px, 22dvh, 104px); object-fit: cover; margin-bottom: 2px; }
+  .backdrop-picker button { padding-bottom: 2px; }
+  .backdrop-picker small { display: none; }
 }
 
 /* v13 unified UI: dialogs and the homepage menu share the table's pixel font, outlined warm panels and

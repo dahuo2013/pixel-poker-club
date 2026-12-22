@@ -22,6 +22,116 @@ def advance(t, phase):
 
 
 class CareerTests(unittest.TestCase):
+    def test_charge_or_cast_and_lock_redraws(self):
+        t = game("twin", "judge", preview=None)
+        t.use_skill("0", {"ultimate": False, "index": 0})
+        self.assertFalse(t.legal_actions("0")["canRaise"])
+        self.assertTrue(t.view_for("0")["career"]["locked"])
+        with self.assertRaises(GameError):
+            t.act("0", "raise", 60)
+        advance(t, "flop")
+        t.act("1", "check")
+        self.assertTrue(t.legal_actions("0")["canRaise"])
+        advance(t, "showdown")
+        self.assertEqual([p.energy for p in t.players], [0, 3])
+        t.start_hand()
+        advance(t, "showdown")
+        self.assertEqual([p.energy for p in t.players], [1, 4])
+
+    def test_discount_refund_is_exact_and_cannot_be_farmed(self):
+        t = game("judge", "alchemy", preview=None)
+        advance(t, "flop")
+        p = t.players[1]
+        p.cards = [2, 3]
+        p.discount = True
+        t.deck = [c for c in t.deck if c % 13 != 2]
+        self.assertEqual(t.options(p, False)["cost"], 1)
+        t.use_skill(p.id, {"ultimate": False, "index": 0})
+        self.assertEqual((p.energy, p.cooldown, p.discount), (2, 0, True))
+        self.assertFalse(t.options(p, False)["choices"])
+        self.assertFalse(t.view_for("0")["career"]["notes"])
+
+    def test_boxer_refusal_and_small_stakes(self):
+        for accept in (0, 1):
+            t = game("boxer", "judge", preview=None)
+            self.assertEqual(t.options(t.players[0], False)["cost"], 1)
+            t.use_skill("0", {"ultimate": False, "index": 0})
+            t.answer("1", t.question.key, accept)
+            self.assertEqual(t.players[0].energy, 2 - accept)
+            self.assertEqual(t.players[0].chips, 990 - 20 * accept)
+            self.assertEqual(t.pot, 30)
+            self.assertFalse(t.options(t.players[0], False)["choices"])
+            advance(t, "showdown")
+            self.assertEqual(sum(p.chips for p in t.players), 2000)
+
+    def test_low_ultimate_uses_dealt_cards_and_excludes_special_events(self):
+        for preview in ["power", "double"]:
+            t = game("low", "reader", preview=preview)
+            p = t.players[0]
+            p.cards = [12, 25]
+            self.assertFalse(t.options(p, True)["choices"])
+            p.cards = [12, 19]
+            if preview == "double":
+                self.assertFalse(t.options(p, True)["choices"])
+            else:
+                t.use_skill(p.id, {"ultimate": True, "index": 0})
+                self.assertTrue(t.low)
+                self.assertFalse(t.legal_actions(p.id)["canRaise"])
+                self.assertEqual(t.view_for("1")["players"][0]["cards"], [None, None])
+
+    def test_small_card_challenge_pays_only_the_announced_tier_from_the_bank(self):
+        for cards, reward in [([0, 11], 20), ([0, 12], 40)]:
+            t = game("low", "judge")
+            t.players[0].cards = cards
+            t.players[1].cards = [27, 28]
+            t.use_skill("0", {"ultimate": False, "index": 0})
+            self.assertEqual(t.view_for("1")["players"][0]["cards"], [0, None])
+            advance(t, "river")
+            t.board = [13, 26, 39, 8, 23]
+            advance(t, "showdown")
+            self.assertEqual(t.bank, 120 - reward)
+            self.assertEqual(t.players[0].chips, 1020 + reward)
+
+    def test_oracle_cannot_raise_on_foreknowledge_or_predict_a_hidden_river(self):
+        t = game("judge", "oracle")
+        advance(t, "turn")
+        t.use_skill("1", {"ultimate": True, "index": 0})
+        self.assertEqual(t.to_act, "0")
+        self.assertTrue(t.players[1].notes)
+        self.assertFalse(t.view_for("0")["career"]["notes"])
+        t.act("0", "raise", 40)
+        self.assertFalse(t.legal_actions("1")["canRaise"])
+        hidden = game("judge", "oracle", preview="ghost")
+        advance(hidden, "turn")
+        for ultimate in (True, False):
+            self.assertFalse(hidden.options(hidden.players[1], ultimate)["choices"])
+
+    def test_director_cannot_buy_a_position_already_held(self):
+        t = game("director", "director")
+        self.assertFalse(t.options(t.players[0], False)["choices"])
+        t.act("0", "call")
+        t.use_skill("1", {"ultimate": False, "index": 0})
+        t.act("1", "check")
+        self.assertEqual(t.to_act, "0")
+        self.assertEqual(t.phase, "flop")
+
+    def test_judge_can_check_an_earlier_actor_but_not_a_future_one(self):
+        t = game("judge", "judge", "judge")
+        advance(t, "flop")
+        self.assertFalse(t.options(t.players[1], False)["choices"])
+        t.act("1", "check")
+        self.assertEqual(t.view_for("2")["career"]["skills"][0]["choices"], ["验词 · seat1"])
+        t.use_skill("2", {"ultimate": False, "index": 0})
+        self.assertIn("两对", t.players[2].notes[0])
+        self.assertNotIn("两对", t.players[1].notes[0])
+        self.assertFalse(t.players[0].notes)
+
+    def test_boxer_cannot_open_an_arena_after_a_raise(self):
+        t = game("judge", "boxer")
+        t.act("0", "raise", 60)
+        for ultimate in (True, False):
+            self.assertFalse(t.options(t.players[1], ultimate)["choices"])
+
     def test_mirror_choices_are_private(self):
         t = game("judge", "mirror")
         with self.assertRaises(GameError):
@@ -106,6 +216,26 @@ class CareerTests(unittest.TestCase):
         self.assertEqual(len(t.view_for("0")["board"]), 4)
         advance(t, "showdown")
         self.assertEqual(len(t.view_for("0")["board"]), 5)
+
+    def test_ferry_choice_does_not_change_connection_or_deal_to_bots_who_leave(self):
+        t = CareerTable("ferry")
+        for seat in range(4):
+            t.add_player(str(seat), seat=seat, is_bot=seat == 2)
+        t.start_hand(range(52))
+        key = t.question.key
+        t.answer("2", key, 0)
+        t.player("3").connected = False
+        for pid in ("0", "1"):
+            t.answer(pid, key, 1)
+        t.resolve_question()  # The disconnected player's default choice is to sail.
+
+        self.assertEqual([p.id for p in t.players if p.in_hand], ["0", "1"])
+        self.assertFalse(t.player("3").connected)
+        self.assertTrue(t.player("2").connected)
+        self.assertEqual(t.player("2").cards, [])
+        self.assertEqual(t.pot, 30)
+        advance(t, "showdown")
+        self.assertEqual(sum(p.chips for p in t.players) + t.bank, 4240)
 
     def test_full_match(self):
         t = game("twin", "judge", preview=None)

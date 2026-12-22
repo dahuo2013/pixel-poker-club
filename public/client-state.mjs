@@ -1,4 +1,4 @@
-import { sanitizeAvatar, sanitizeName } from './model.mjs';
+import { BOT_LEVELS, sanitizeAvatar, sanitizeName } from './model.mjs';
 
 export const readStored = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -39,21 +39,36 @@ export function saveSeatToken(token) {
   }
 }
 
+// These fields belong to one room, unlike the tab's identity and browser preferences.
+function roomState() {
+  return {
+    room: null, table: null, inspect: null, winningHands: [], focusHand: -1,
+    actionDeadline: null, nextHandAt: null, clockOffset: 0, raiseTo: 0, pendingAction: false,
+    chatDraft: '', socialTab: 'chat', socialOpen: false,
+    coachHint: false, reviewOpen: false, reviewIndex: 0, decisionIndex: 0,
+    roster: false, careerOpen: false, viewFinalHand: false,
+  };
+}
+
+export function resetRoom(state) {
+  Object.assign(state, roomState());
+}
+
 export function createState() {
   const profile = readStored('ppc-profile', {});
   const looks = readStored('ppc-looks', null);
+  const level = readStored('ppc-bot-level', 'medium');
   return {
+    ...roomState(),
     profile: { name: sanitizeName(profile.name), avatar: sanitizeAvatar(profile.avatar) },
     token: readSeatToken(),
     looks: Array.isArray(looks) ? looks : [null, null, null],
-    connected: false, welcomed: false, room: null, table: null, playerId: null, lanHosts: [],
-    winningHands: [], focusHand: -1,
-    actionDeadline: null, nextHandAt: null, clockOffset: 0,
-    chatDraft: '', raiseTo: 0, pendingAction: false, draft: null, tab: 'face',
+    botLevel: typeof level === 'string' && Object.hasOwn(BOT_LEVELS, level) ? level : 'medium',
+    connected: false, welcomed: false, playerId: null, lanHosts: [],
+    draft: null, tab: 'face',
     sound: readStored('ppc-sound', false), stopped: false,
-    joinOpen: false, sceneOnly: false, socialTab: 'chat', socialOpen: false,
-    mode: 'classic', picking: null, partyEnabled: false,
-    careerPick: 'mirror', preview: 'power', roster: false, careerOpen: false, careerEnabled: false,
+    joinOpen: false, sceneOnly: false, coachEnabled: false, careerEnabled: false,
+    careerPick: 'mirror', preview: '',
   };
 }
 
@@ -70,18 +85,28 @@ export function inviteLinks(origin, code, lanHosts) {
 }
 
 export function applyTableState(state, message, now) {
+  // A turnId identifies a turn within a room, not across tables.
+  const changedRoom = state.room?.code !== message.room.code;
+  if (changedRoom) resetRoom(state);
   const oldTurn = state.table?.turnId;
   const oldPhase = state.table?.phase;
-  if (state.room?.code !== message.room.code || state.table?.handNo !== message.table.handNo) {
+  if (state.table?.handNo !== message.table.handNo) {
     state.inspect = null;
-    state.picking = null;
+    state.reviewOpen = false;
     state.focusHand = -1;
     state.viewFinalHand = false;
   }
-  if (oldTurn !== message.table.turnId && state.table?.legal) state.picking = null;
-  if (oldTurn !== message.table.turnId) state.careerOpen = false;
+  if (oldTurn !== message.table.turnId) {
+    state.careerOpen = false;
+    state.coachHint = false;
+  }
+  if (message.table.coach && message.table.result && oldPhase !== 'showdown') {
+    state.reviewOpen = true;
+    state.reviewIndex = 0;
+    state.decisionIndex = 0;
+  }
   if (message.table.handNo || message.table.career?.question) state.roster = false;
-  if (message.table.career && state.room?.code !== message.room.code) state.careerPick = message.table.career.role;
+  if (message.table.career && changedRoom) state.careerPick = message.table.career.role;
   state.room = message.room;
   state.table = message.table;
   state.winningHands = winningHands(state.table.result);
@@ -127,11 +152,4 @@ export function actionPayload({ table, raiseTo }, action) {
   const { legal, turnId } = table;
   if (action === 'allin') return legal.canRaise ? { action: 'raise', turnId, amount: legal.maxRaiseTo } : null;
   return action === 'raise' ? { action, turnId, amount: raiseTo } : { action, turnId };
-}
-
-export function skillPayload(turnId, rule, value) {
-  const payload = { skill: rule.id, turnId };
-  if (rule.input === 'insurance') payload.action = value;
-  else if (rule.input) payload[rule.input] = rule.input === 'card' ? Number(value) : value;
-  return payload;
 }

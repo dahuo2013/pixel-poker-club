@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from itertools import combinations
 from random import SystemRandom
 
+from .seats import order_after
+
 HAND_NAMES = ("高牌", "一对", "两对", "三条", "顺子", "同花", "葫芦", "四条", "同花顺")
 
 
@@ -89,7 +91,7 @@ def distribute_pots(players, board, dealer_seat, *, second=None, low=False, bonu
             raise RuntimeError("A pot has no eligible winner.")
         best = max(ranking[p.id].score for p in eligible)
         winners = [p for p in eligible if ranking[p.id].score == best]
-        winners.sort(key=lambda p: (p.seat - dealer_seat - 1) % 10)
+        winners.sort(key=order_after(dealer_seat))
         share, remainder = divmod(amount, len(winners))
         for i, p in enumerate(winners):
             paid = share + (i < remainder)

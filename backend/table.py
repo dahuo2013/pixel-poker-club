@@ -2,8 +2,8 @@ from dataclasses import dataclass, field
 
 from .catalog import GameError, now_ms, profile
 from .poker import distribute_pots, draw_hint, evaluate_hand, shuffled_deck
+from .seats import SEAT_ORDER, order_after
 
-SEAT_ORDER = (0, 4, 6, 2, 8, 3, 7, 1, 9, 5)
 STREETS = {3: ("flop", "翻牌"), 4: ("turn", "转牌"), 5: ("river", "河牌")}
 
 
@@ -55,10 +55,9 @@ class Player:
             self.payments = self.payments[-3:] + [{"amount": paid, "at": now_ms()}]
         return paid
 
-    def pay(self, amount, *, live=True):
+    def pay(self, amount):
         paid = self.debit(amount)
-        if live:
-            self.bet += paid
+        self.bet += paid
         self.total_bet += paid
         self.all_in = self.chips == 0
         return paid
@@ -80,13 +79,14 @@ class Player:
 
 
 class PokerTable:
+    """Authoritative betting state. Only view_for() projects it to a particular seat."""
+
     player_class = Player
     question = None
     complete = False
     second = None
     low = False
     bonus = 0
-    secret = None
     preview = None
 
     def __init__(self, starting_stack=1000, small_blind=10, big_blind=20):
@@ -144,19 +144,22 @@ class PokerTable:
 
     @staticmethod
     def next_seat(after, players):
-        return min(players, key=lambda p: (p.seat - after - 1) % 10)
+        return min(players, key=order_after(after))
 
     def start_hand(self, deck=None):
+        self._deal_hand([p for p in self.players if p.eligible], deck)
+
+    def _deal_hand(self, eligible, deck):
+        """Deal to the participants chosen for this hand, independently of connection state."""
         if self.active:
             raise GameError("这一手还没有结束。")
-        eligible = [p for p in self.players if p.eligible]
         if len(eligible) < 2:
             raise GameError("至少需要两位有筹码的玩家，添加机器人也可以。")
         if deck is not None and (len(deck) != 52 or set(deck) != set(range(52))):
             raise GameError("无效的牌堆。")
-        self.players = [p for p in self.players if not p.departed]
         self.hand_no += 1
         self.action_no = 0
+        self.hand_actions = []
         self.phase = "preflop"
         self.board = []
         self.deck = list(deck) if deck is not None else shuffled_deck()
@@ -166,7 +169,7 @@ class PokerTable:
         self.dealer_seat = dealer.seat
         for p in self.players:
             p.reset_hand(p in eligible)
-        order = sorted(eligible, key=lambda p: (p.seat - dealer.seat - 1) % 10)
+        order = sorted(eligible, key=order_after(dealer.seat))
         for p in order * 2:
             p.cards.append(self.deck.pop())
         small = dealer if len(eligible) == 2 else order[0]
@@ -178,6 +181,7 @@ class PokerTable:
         self.progress(big.seat)
 
     def legal_actions(self, pid):
+        """Call is an incremental payment. Raise bounds are totals for this street."""
         p = self.player(pid)
         if not self.active or self.question or self.to_act != pid or not p or not p.live or p.all_in:
             return None
@@ -199,6 +203,8 @@ class PokerTable:
         p = self.player(pid)
         paid = 0
         if action == "fold":
+            if not legal["canFold"]:
+                raise GameError("当前不能弃牌。")
             p.folded = True
             self.record(f"{p.name} 弃牌")
         elif action == "check":
@@ -228,6 +234,7 @@ class PokerTable:
         else:
             raise GameError("无法识别这个操作。")
         p.last_action = {"type": "allIn" if p.all_in else action, "amount": amount if action == "raise" else paid}
+        self.hand_actions.append((self.phase, pid, action, p.last_action["amount"]))
         p.last_acted_bet = self.current_bet
         self.pending.discard(pid)
         self.action_no += 1
@@ -237,6 +244,7 @@ class PokerTable:
         pass
 
     def progress(self, after, preferred=None):
+        """Finish, run out, deal another street or select one pending actor, in that order."""
         live = [p for p in self.players if p.live]
         if len(live) == 1:
             self.finish(live[0])
@@ -318,6 +326,9 @@ class PokerTable:
         self.to_act = None
         self.pending.clear()
         self.record(" · ".join(f"{w['name']} 赢得 {w['amount']}" for w in winners), "win")
+        # A leaver's chips count through settlement. Waiting until the next deal to free
+        # their seat can strand the last player at a nominally full table.
+        self.players = [p for p in self.players if not p.departed]
 
     def settle_skills(self, payouts, fold_winner, pot, pots):
         pass

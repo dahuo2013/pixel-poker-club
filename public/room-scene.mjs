@@ -1,12 +1,42 @@
 import { COLORS } from './model.mjs';
+import { BACKDROPS, loadBackdrop } from './room-backdrops.mjs';
+import { CHARACTER_PIXEL, ROOM_HEIGHT, TABLE } from './room-layout.mjs';
 
 // Keep decoded assets across websocket renders. The table's alpha is the only occlusion mask.
 export class RoomScene {
-  constructor(scene) {
+  constructor(scene, initial) {
     this.scene = scene;
     this.background = document.createElement('canvas');
-    this.background.width = 944;
-    this.background.height = 500;
+    this.background.width = TABLE.width / CHARACTER_PIXEL;
+    this.background.height = ROOM_HEIGHT * 0.75 / CHARACTER_PIXEL;
+    this.ctx = this.background.getContext('2d', { alpha: false });
+    this.draw = time => this.paint?.(this.ctx, time);
+    this.setBackdrop(initial);
+  }
+
+  async setBackdrop(id) {
+    const choice = BACKDROPS.find(item => item.id === id) || BACKDROPS[0];
+    this.requested = choice;
+    if (choice === this.selected) return true;
+    try {
+      const paint = await loadBackdrop(choice.id);
+      if (this.requested !== choice) return false;
+      delete this.background.dataset.ferryX;
+      paint(this.ctx, this.scene.elapsed);
+      this.paint = paint;
+      this.selected = choice;
+      this.sync();
+      return true;
+    } catch (error) {
+      if (this.requested !== choice) return false;
+      console.error('Room background failed to load:', error);
+      if (!this.selected && choice !== BACKDROPS[0]) return this.setBackdrop(BACKDROPS[0].id);
+      if (!this.selected) {
+        this.backgroundFailed = true;
+        this.sync();
+      }
+      return false;
+    }
   }
 
   loadTable() {
@@ -38,7 +68,7 @@ export class RoomScene {
 
   setActive(active) {
     this.active = active && Boolean(this.host);
-    this.scene.setRoomCanvas(this.active ? this.background : null);
+    this.scene.setRoomRenderer(this.active ? this.draw : null);
     this.sync();
     if (!active && !this.host?.isConnected) {
       this.background.remove();
@@ -49,7 +79,14 @@ export class RoomScene {
 
   sync() {
     if (!this.host) return;
-    this.host.dataset.roomStatus = this.status === 'ready' ? this.scene.root.dataset.status : this.status;
+    this.host.dataset.roomStatus = this.status !== 'ready' ? this.status
+      : this.selected ? 'ready' : this.backgroundFailed ? 'error' : 'loading';
+    if (this.selected && this.host.dataset.backdrop !== this.selected.id) {
+      this.host.dataset.backdrop = this.selected.id;
+      const control = this.host.closest('.room-view').querySelector('[data-action="backdrops"]');
+      control.title = `切换背景 · ${this.selected.name}`;
+      control.querySelector('span').textContent = this.selected.name;
+    }
     this.host.dataset.roomMotion = !this.active || document.hidden ? 'hidden'
       : this.scene.paused ? 'paused' : 'playing';
   }

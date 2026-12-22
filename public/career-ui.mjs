@@ -1,10 +1,10 @@
-import { CAREERS, EVENTS, MATCH_LENGTH, roleOf, PATHS, EVOLUTIONS, cardInfo } from './model.mjs';
+import { CAREERS, EVENTS, MATCH_LENGTH, ULTIMATE_COST, roleOf, PATHS, EVOLUTIONS, cardInfo } from './model.mjs';
 import { avatarMarkup, escape, formatChips } from './ui.mjs';
 import { isWinningCard } from './client-state.mjs';
 
 const icons = ['◈','♣','✦','◐','♥','☾','⚖','♛','⌛','♠','↓','ϟ'];
 const accents = ['#e8b7ff', '#83e8cc', '#ffca7c'];
-const groups = ['牌面派', '心理派', '规则派'];
+const groups = ['控牌 · 改变底牌', '洞察 · 信息与位置', '变局 · 改写规则'];
 const roleColor = role => `--accent:${accents[role.group]}`;
 const miniCard = card => miniCardMarkup(card, false);
 function miniCardMarkup(card, winning) {
@@ -23,15 +23,16 @@ export function roster(state) {
   const avatar = { ...state.profile.avatar, character: [7,2,4,5,8,1,6,3,7,5,6,1][CAREERS.indexOf(role)] };
   return `<div class="night-cover"><section class="night-panel roster" role="dialog" aria-label="选择职业" style="${roleColor(role)}">
     <header><div><small>RAIN CLUB　/　AFTER HOURS</small><h2>今晚，你是谁？</h2></div>
-      <div>12 手 · 4 点灵感上限<br>第 4 手进化 · 第 8 手加成</div>
+      <div>12 手 · 未出招的手回 1 灵感<br>第 4 手后进化 · 第 8 手后加成</div>
       <button data-action="career-close" aria-label="关闭职业选择">×</button></header>
     <div class="career-columns"><div class="career-grid">${groups.map((group, i) => `<section style="--accent:${accents[i]}">
       <h3>${group}</h3>${CAREERS.slice(i * 4, i * 4 + 4).map((r,j) =>
-        `<button data-role="${r.id}" aria-pressed="${role === r}"><i>${icons[i * 4 + j]}</i>${r.name}</button>`).join('')}</section>`).join('')}</div>
+        `<button data-role="${r.id}" aria-pressed="${role === r}"><i>${icons[i * 4 + j]}</i>${r.name}<small>◆${r.cost}</small></button>`).join('')}</section>`).join('')}</div>
       <section class="role-sheet"><div class="role-top">${avatarMarkup(avatar, 'career-portrait', { seated: true })}
         <div><h2>${role.name}</h2><span>${role.motto}</span></div></div>
-        <p><b>◆ 2　${role.basic}</b>${role.text}</p>
-        <p><b>✦ 4　${role.ultimate} · 每场一次</b>${role.detail}</p>
+        <p><b>◆ ${role.cost}　${role.basic} · 隔手可用</b>${role.text}</p>
+        <p><b>✦ ${ULTIMATE_COST}　${role.ultimate} · 每场一次</b>${role.detail}</p>
+        <p class="role-plan">起始 2 / 4 · 一手一招。${role.cost === 1 ? '绝活后休息一手，可再用绝活。' : '连续两手蓄力，可在第 3 手放大招。'}</p>
       </section></div>
     <footer>${lobby ? '<button class="night-primary" data-action="career-confirm">锁定选择</button>' : `
       <label>练习开场 <select id="preview-event">
@@ -63,7 +64,7 @@ export function careerHud(state) {
       `<button data-answer="${i}" data-key="${q.key}">${q.previewCards ? bigCard(q.previewCards[i]) : ''}${escape(label)}</button>`).join('')
       : '等待其他玩家锁定选择…'}</div></section></div>` : '';
   const skills = state.careerOpen && !q && !c.complete ? `<div class="night-cover"><section class="night-panel night-skills" role="dialog" style="${roleColor(role)}">
-    <header><h2>${role.name} · ◆ ${c.energy}/4</h2><small>每手一招 · 隔手冷却 · 两手回 1</small>
+    <header><h2>${role.name} · ◆ ${c.energy}/4</h2><small>每手一招 · 隔手冷却 · 不出招回 1</small>
       <button data-action="career-skill" aria-label="收起招式">×</button></header>
     ${c.path != null ? `<p class="event-copy">${(EVOLUTIONS[c.role] || PATHS)[c.path]}</p>` : ''}
     ${event ? `<p class="event-copy">${event[0]} · ${event[1]}</p>` : ''}
@@ -78,6 +79,7 @@ export function careerHud(state) {
     <button class="night-token" data-action="${c.complete ? 'toggle-ranking' : lobby ? 'career-select' : 'career-skill'}" data-testid="career-skills">
       <b>${role.name}　${c.complete ? '查看排名' : lobby ? '换职业' : `◆ ${c.energy}/4`}</b>
       <span>${table.handNo}/${MATCH_LENGTH} 手　骚动 ${'▰'.repeat(c.heat)}${'▱'.repeat(4-c.heat)}</span>
+      ${!lobby ? `<span class="role-status">${c.locked ? '本街不能加注' : c.cast ? '本手已出招' : c.recover ? '蓄力中 · 结算 +1' : c.energy === 4 ? '灵感已满' : '本手已结算'}${c.ultimateUsed ? ' · 大招已用' : ''}</span>` : ''}
       ${!lobby && c.skills.some(s => s.choices.length) ? '<strong>有招可用 ›</strong>' : ''}</button>
     <aside class="night-feed" aria-live="polite">
       ${rules.length ? `<b>${rules.join(' · ')}</b>` : ''}${last ? `<span>${escape(last)}</span>` : ''}

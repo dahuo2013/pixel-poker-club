@@ -37,7 +37,7 @@ header,.title,.section-head{justify-content:space-between}
 .cluster header{margin:0 2px 10px;color:var(--c)}
 .nodes{display:grid;flex:1;grid-auto-rows:1fr;gap:6px}
 .node{display:flex;align-items:center;justify-content:space-between;gap:2px 8px;flex-wrap:wrap;background:#192b3b;border:1px solid transparent;border-radius:6px;padding:7px 9px;text-decoration:none;min-width:0}
-.node code{color:var(--c);font-weight:bold}
+.node code{color:var(--c);font-weight:bold;overflow-wrap:anywhere}
 .node span{font-size:13px;color:#ccdae4}
 .node:hover,.node.active{border-color:var(--c);background:#0b1723}
 .node.active{box-shadow:inset 3px 0 var(--c)}
@@ -58,6 +58,8 @@ header,.title,.section-head{justify-content:space-between}
 .step a{font:13px var(--mono);color:var(--c)}
 .step code{font-size:13px;color:var(--c)}
 .step .index{font-weight:bold}
+.guides,.flow-check{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:14px;margin-top:12px}
+.flow-check code{background:#142333;border-radius:5px;padding:5px 8px;color:var(--paper);overflow-wrap:anywhere;user-select:all}
 .summary{display:flex;gap:10px 30px;flex-wrap:wrap;margin-bottom:15px}
 .summary strong{font-size:21px;color:var(--gold);margin-right:6px}
 .stack{height:26px;display:flex;border-radius:5px;overflow:hidden;gap:2px;margin:3px 0 15px}
@@ -117,6 +119,11 @@ td:nth-child(2){max-width:350px}tr:hover td{background:#1b313b}footer{margin-top
   </header>
   <div class="title"><h1 id="title"></h1><button id="jump"></button></div>
   <p id="intro"></p>
+  <div class="guides">
+    <a id="readme" href="../README.md"></a>
+    <a id="context" href="../AGENTS.md"></a>
+    <a id="review" href="../docs/engineering-review.md"></a>
+  </div>
   <section>
     <div class="section-head"><h2><span class="index">01</span><span id="architecture"></span></h2><small id="hint"></small></div>
     <div class="diagram">
@@ -130,6 +137,7 @@ td:nth-child(2){max-width:350px}tr:hover td{background:#1b313b}footer{margin-top
       <div class="filters" id="flows" role="group" aria-labelledby="trace"></div>
     </div>
     <ol class="steps" id="steps" aria-live="polite"></ol>
+    <div class="flow-check" id="flow-check"></div>
   </section>
   <section>
     <div class="section-head"><h2><span class="index">03</span><span id="counts"></span></h2></div>
@@ -150,95 +158,264 @@ td:nth-child(2){max-width:350px}tr:hover td{background:#1b313b}footer{margin-top
   </section>
   <footer><small id="note"></small></footer>
 </main>
+<!-- Human-edited descriptions and traces; also readable without a browser. -->
+<script id="map-data" type="application/json">
+{
+  "sections": [
+    [["浏览器前端","Browser"],"#79d9c0",[
+      ["public/index.html","网页入口、全局控件、画布与样式表","Page entry, global controls, canvas and stylesheets"],
+      ["public/app.mjs","浏览器入口：接收消息、模式切换、旋转提示和重绘调度","Browser entry: messages, mode selection, rotation and rendering","onMessage returnHome launch render mountRoomScene"],
+      ["public/table-controls.mjs","牌桌交互：快捷键、调额、发送操作、聊天与倒计时","Table controls: shortcuts, raise sizing, action submission, chat and countdowns","bindTableControls submitAction updateRaise tick"],
+      ["public/dialogs.mjs","弹窗、玩法小抄、离桌确认与本机或局域网邀请","Dialogs, help, leave confirmation and local or LAN invitations","copyInvite showHelp leavePrompt openSimpleModal closeModal toast"],
+      ["public/model.mjs","读取共享数据，处理牌面、角色和昵称","Catalog loading, card labels, avatars and names","loadCatalog cardInfo sanitizeAvatar sanitizeName"],
+      ["public/client.mjs","WebSocket 收发、连接和断线重连","WebSocket messages, connection lifecycle and reconnect","createClient connect send"],
+      ["public/client-state.mjs","标签页身份、房间状态重置、牌局快照、行动请求与获胜牌组","Per-tab identity, room resets, snapshot application, action payloads and winning hands","sessionStorage readSeatToken saveSeatToken inviteLinks applyTableState resetRoom actionPayload isWinningCard raisePreset"],
+      ["public/ui.mjs","头像模板、文本转义与筹码格式化","Avatar markup, escaping and chip formatting","avatarMarkup formatChips"],
+      ["public/home-ui.mjs","首页菜单、普通桌 AI 难度、练习模式与加入房间","Home menu, classic AI difficulty, practice modes and room entry","renderHome botLevel"],
+      ["public/editor-ui.mjs","捏脸工坊、编辑草稿和造型存档","Character editor, local draft and saved looks","openEditor editLook savedLooksMarkup"],
+      ["public/room-ui.mjs","场景选择、座位、累计投入、扣款浮字、公共牌、赢家高亮与操作栏","Scene picker, seats, contributions, payment effects, board, winner highlights and action dock","backdropPicker renderRoom seatMarkup paymentMarkup boardMarkup tableNotice dockMarkup"],
+      ["public/coach-ui.mjs","六人桌 GTO 教学、选位、开池范围图和决策回看","Six-max GTO practice, seat selection, opening charts and decision reviews","lessonPicker coachHud review rangeChart"],
+      ["public/career-ui.mjs","选职、职业面板、投票与第二牌面","Role picker, career HUD, votes and second board","roster careerHud secondBoard"],
+      ["public/room-layout.mjs","座位、桌沿、卡牌与筹码坐标","Seat positions, rail, card and chip anchors","seatLayout boardLayout railY"],
+      ["public/room-scene.mjs","背景切换、透明桌面与手臂遮罩","Backdrop switching, transparent table and wrist masking","RoomScene mount setBackdrop placeForearms"],
+      ["public/room-backdrops.mjs","四个场景的标识和入口，按选择加载牌桌背景","Four scene IDs and the loader for the selected table backdrop","BACKDROPS loadBackdrop"],
+      ["public/backdrops/paint.mjs","牌桌背景共用的纹理加载、像素和发光绘制","Shared texture loading, pixel marks and glow for table scenes","texture dot glow"],
+      ["public/backdrops/seattle.mjs","西雅图昼夜咖啡馆：玻璃遮罩、渡轮、天气、灯光和合成顺序","Seattle cafés: glass mask, ferry, weather, lights and layer order","seattleBackdrop sail water rain daylight cityLights cupSteam"],
+      ["public/backdrops/cafe-pets.mjs","牌桌猫狗的昼夜动作图集、呼吸和醒睡时间线","Table pet atlases, breathing and wake/sleep timelines","CAFE_PETS sampleCafePet breathing drawCafePets"],
+      ["public/backdrops/venues.mjs","拉斯维加斯赌场和成都麻将馆，行人及坐姿动画","Las Vegas casino and Chengdu teahouse, walking and seated guests","venueBackdrop casino teaHouse loungeGuests teaGuests walk seated"],
+      ["public/chips.mjs","筹码堆分档与画布绘制","Balance-to-stack conversion and canvas chip sprites","chipStacks paintChips"],
+      ["public/characters.mjs","角色图集、入座姿势与 J/Q/K 人像","Character atlases, seated poses and court-card art","loadCharacterAtlas drawCourt"],
+      ["public/pixel.mjs","自定义像素头像与角色图集回退绘制","Custom pixel avatars and fallback painting when a cast sprite is unavailable","renderAvatar paintAvatar"],
+      ["public/unified-scene.mjs","首页动效与牌桌共享的动画循环、暂停和可见性控制","Café effects, shared animation loop, pause and visibility controls","UnifiedScene drawExterior sampleUnifiedFerry setRoomRenderer"],
+      ["public/city-lights.mjs","城市窗灯闪烁、亮度与光晕","Window light patterns, brightness and glow","CityLightLayer sampleCityLight"],
+      ["public/pet-actors.mjs","首页宠物的姿势、呼吸与动作时序","Home café pet poses, breathing and animation timing","samplePetPose"],
+      ["public/style.css","全局控件、表单、弹窗与基础样式","Global controls, forms, dialogs and base styles"],
+      ["public/room.css","牌桌图层、场景选择、卡牌高亮、筹码、名牌与移动端布局","Room layers, scene picker, card highlights, chips, name tags and mobile layout","backdrop-picker winning-card payment-pop hand-total"],
+      ["public/cafe.css","首页场景、菜单、动画开关与响应式取景","Home scene, menu, motion controls and responsive framing"],
+      ["public/coach.css","教学桌与复盘布局、权益条和起手牌范围图","Training HUD, review layout, equity bars and starting hand grid"],
+      ["public/career.css","职业选择、角色卡、事件和镜中双生样式","Career picker, role cards, events and mirror styling"]
+    ]],
+    [["Python 后端","Python backend"],"#8fc2ff",[
+      ["backend/__init__.py","Python 后端包","Python backend package"],
+      ["backend/__main__.py","服务入口、监听地址、端口和 Windows 文件传输设置","Server entry, host, port and Windows file transfer settings","python -m backend AIOHTTP_NOSENDFILE"],
+      ["backend/catalog.py","读取共享数据、校验玩家资料、生成牌面名称","Read shared data, validate profiles and label cards","profile face"],
+      ["backend/server.py","aiohttp 静态资源、局域网地址、WebSocket 连接与握手","aiohttp static files, LAN addresses, WebSocket connections and handshake","lan_addresses static_file Connection.handle create_app"],
+      ["backend/rooms.py","跨房间注册表：会话、建房、加入、重连、过期、计时器和广播","Registry: sessions, creation, joins, reconnects, expiry, timer handles and fan-out","Rooms.handle connect disconnect create join leave expire schedule timeout broadcast"],
+      ["backend/game_room.py","单房间：在线成员、房主权限、邀请限制、指令和每座位快照","One room: live members, host permissions, invitation rules, commands and per-seat snapshots","Session Room attach detach apply_command invite_error send_state add_bots bot_level"],
+      ["backend/turns.py","计时策略、超时动作、机器人按模式决策与下一手","Timer policy, timed actions, mode-specific bot turns and the next hand","next_timer advance play_bot"],
+      ["backend/seats.py","稀疏座号、顺时针行动顺序、位置和奇数筹码优先顺序","Sparse seat numbers, clockwise order, positions and odd-chip priority","SEAT_ORDER POSITIONS hand_positions order_after"],
+      ["backend/table.py","普通德扑状态机、下注合法性、行动记录、扣款、推进、结算与可见手牌","Classic poker state machine, legal actions, action history, payments, settlement and card privacy","PokerTable start_hand legal_actions act hand_actions debit pay progress finish view_for"],
+      ["backend/poker.py","洗牌、最佳五张、听牌提示、主池和边池分配","Shuffle, best five cards, draw hints, main and side pot distribution","shuffled_deck rank_five evaluate_hand draw_hint distribute_pots low_hand"],
+      ["backend/bots.py","普通桌 AI：简单、中等、困难；位置、底池赔率、对手范围与下注尺度","Classic AI: easy, medium and hard; position, pot odds, ranges and bet sizing","choose_bot_action basic_bot_action _preflop _medium_postflop _hard_postflop bot_profile try_career"],
+      ["backend/strategy.py","共享开池范围、随机牌与对手范围的多人权益估算","Shared opening charts and multiway equity against random or weighted holdings","hand_code equity_vs_ranges equity_vs_random _simulation_score"],
+      ["backend/coach.py","六人桌 GTO 教学：轮位、决策快照、机器人及十手复盘","Six-max GTO practice: position rotation, snapshots, bots and ten-hand history","CoachTable snapshot bot_action view_for"],
+      ["backend/coach_advice.py","仅根据行动时快照提供提示、开池范围和复盘建议","Hints, opening charts and heuristic reviews from decision-time snapshots only","texture preflop_plan postflop_plan review_action decision_hint"],
+      ["backend/career.py","职业赛程、灵感、秘密选择、暂停与恢复、结算","Career lifecycle, energy, private questions, pause/resume and settlement","CareerTable Question ask resolve_question use_skill settle_skills"],
+      ["backend/career_events.py","事件投票、末班渡轮、换牌、轮盘、拍卖与事件奖励","Event voting, ferry opt-outs, trades, turn wheel, auctions and rewards","select_event before_deal opening_cards choose_turn auction settle_event"],
+      ["backend/career_skills.py","职业技能的可用条件与执行，包括幻术师和占卜师","Career skill eligibility and effects, including mirror and oracle","career_options activate"]
+    ]],
+    [["共享数据","Shared data"],"#f6c779",[
+      ["shared/catalog.json","机器人难度、外观限制、花色、职业技能消耗与事件定义","Bot levels, avatar constraints, suits, skill costs, careers and events","BOT_LEVELS AVATAR_LIMITS ULTIMATE_COST CAREERS EVENTS"]
+    ]],
+    [["单元与联机测试","Unit & socket tests"],"#d6a4e7",[
+      ["tests/test_career.py","幻术师隐私、拍卖、全下、分池与成长","Mirror privacy, auction, all-in choices, split pots and growth"],
+      ["tests/test_coach.py","六人桌轮位、多人分池权益与决策隐私","Six-max rotation, multiway split equity and decision privacy"],
+      ["tests/test_poker.py","牌型、听牌、下注、机器人、盲注、边池与筹码守恒","Hand ranks, draws, betting rules, bots, blinds, side pots and chip conservation"],
+      ["tests/test_server.py","真实连接、邀请、房主移交、跨房广播隔离与重连","Real sockets, invitations, host handoff, room-scoped updates and reconnects"],
+      ["tests/client-state.test.mjs","同轮快照保留输入，换房清空草稿和操作状态","Same-turn edit retention and resetting drafts and controls across rooms"],
+      ["tests/room-layout.test.mjs","座位几何与筹码堆","Seat geometry and chip stacks"],
+      ["tests/city-ambience.test.mjs","灯光、倒影与环境动画","Light, reflection and ambience behavior"],
+      ["tests/pet-animation.test.mjs","首页与咖啡馆宠物的动作周期、呼吸与遮罩","Home and café pet cycles, breathing and masks"]
+    ]],
+    [["浏览器测试","Browser tests"],"#b09aec",[
+      ["playwright.config.mjs","浏览器选择、测试服务、超时与追踪配置","Browser choice, test server, timeout and tracing"],
+      ["e2e/demo.spec.mjs","AI 难度、机器人、多标签页邀请、重连、捏脸与手机旋转","AI difficulty, bot hand, multi-tab invitations, reconnect, avatar editing and mobile rotation"],
+      ["e2e/career.spec.mjs","锁定职业、灵感、重连与事件决策","Role locking, energy, reconnect and event decisions"],
+      ["e2e/coach.spec.mjs","六人桌选位、范围图、复盘、重连与手机横屏","Six-max seats, range charts, reviews, reconnect and phone rotation"],
+      ["e2e/room.spec.mjs","桌沿、布局、扣款、玻璃遮罩、咖啡馆宠物呼吸与动作、路人动作与赢家高亮","Rail, layout, payments, glass masking, café pet breathing and actions, guest poses and winner highlights"],
+      ["e2e/ambience.spec.mjs","邮轮、热气、雨、窗灯和宠物的像素检测","Pixel checks for ferry, steam, rain, lights and pets"],
+      ["e2e/cafe.spec.mjs","慢速图片传输、首页场景、移动端与减少动效","Slow image transfer, home scene, mobile entry and reduced motion"]
+    ]],
+    [["美术工具","Art & tools"],"#ffa889",[
+      ["tools/code-map.mjs","检查双语索引、刷新源码长度和流程定位","Check bilingual metadata and refresh source lengths and flow locations","map-data source-lines --write"],
+      ["tools/prepare-unified-scene.ps1","生成咖啡馆纹理、遮罩与场景数据","Build café textures, masks and scene metadata"],
+      ["tools/prepare-characters.ps1","制作角色图集","Prepare the character atlas"],
+      ["tools/prepare-pet-assets.ps1","制作宠物精灵图","Prepare pet sprites"],
+      ["tools/cut-chroma.ps1","去除美术原图的绿色背景","Remove green backgrounds from artwork"],
+      ["tools/prepare-round-table.mjs","生成透视圆桌图片","Generate the projected table PNG"],
+      ["tools/prepare-seated-cast.mjs","生成入座角色图与坐标","Build seated character images and metadata"],
+      ["tools/capture-room.mjs","截取实机牌局画面与视频","Capture gameplay screenshots and video"],
+      ["tools/capture-scene.mjs","录制咖啡馆动画预览","Capture café motion previews"],
+      ["tools/inspect-scene.mjs","检查场景素材与动画效果","Inspect scene assets and animation"],
+      ["tools/preview-table.mjs","在不同窗口尺寸预览固定牌面","Render fixed hands at multiple viewport sizes"]
+    ]],
+    [["旧版场景","Earlier scenes"],"#97a6ae",[
+      ["public/cafe-scene.mjs","早期咖啡馆渲染器，当前入口不加载","Earlier café renderer, not loaded by the current entry point"],
+      ["public/city-ambience.mjs","旧版环境动画，仍被测试引用","Earlier ambience module, still used by a test"]
+    ]],
+    [["历史归档","Archive"],"#829bae",[
+      ["art-source/archive/room-layout-v12.mjs","第 12 版座位布局快照","V12 seating layout snapshot"],
+      ["art-source/archive/room-scene-v12.mjs","第 12 版牌桌场景快照","V12 scene snapshot"],
+      ["art-source/archive/room-v12.css","第 12 版牌桌样式","V12 room styles"]
+    ]]
+  ],
+  "flows": [
+    [["玩家加注","Player raise"],"test_server.py",[
+      ["table-controls.mjs","submitAction","发送意图","Send intent","按钮和快捷键走同一入口。浏览器只发送操作、加注总额和 turnId，不直接改筹码。","Buttons and shortcuts share one entry. The browser sends an action, raise-to total and turnId. It never changes balances."],
+      ["game_room.py","Room.apply_command","核对轮次","Validate the turn","Rooms.handle 找到房间。若 turnId 已过期，拒绝操作，不推进牌局。","Rooms.handle locates the room. A stale turnId is rejected before the engine advances."],
+      ["table.py","PokerTable.act","扣款并推进","Pay and advance","校验加注范围。已投入 20，加注至 80 时只扣 60。progress 决定下一位或下一轮。","Check the legal range. Raising to 80 after posting 20 costs 60. Then progress advances play."],
+      ["game_room.py","Room.send_state","分座位回传","Reply per seat","view_for 按玩家隐藏私牌。浏览器收到 state 后更新余额、累计投入和扣款浮字。","view_for masks private cards for each viewer. The browser updates balances, totals and payment effects."]
+    ]],
+    [["座位重连","Seat reconnect"],"demo.spec.mjs",[
+      ["client-state.mjs","readSeatToken","读取本标签页身份","Use the tab identity","刷新读取 sessionStorage。邀请链接只含房间码，新标签不应共用座位。","Reload reads sessionStorage. Invitations contain only a room code, so a new tab can take its own seat."],
+      ["server.py","Connection.handle","接收握手","Accept hello","连接发送 hello，由服务端找回或创建会话。替换旧连接时使用关闭码 4001。","The server resumes or creates a session on hello. A replaced connection closes with code 4001."],
+      ["rooms.py","Rooms.connect","恢复房间","Resume membership","仅当房间和原座位仍有效时重新挂接，先发 welcome，再发状态。","Reattach only if the room and seat still exist. Send welcome before state."],
+      ["game_room.py","Room.attach","加入在线列表","Attach a recipient","断线保留玩家，离席才退出。广播只遍历当前房间的在线成员。","Disconnect retains the player; leave exits the table. Only this room’s connected clients receive the broadcast."]
+    ]],
+    [["切换房间","Room switch"],"client-state.test.mjs",[
+      ["rooms.py","Rooms.join","校验目标","Check destination","先检查房间是否存在、是否满员或锁座，再离开原房间。","Check availability, capacity and seat locks before leaving the original room."],
+      ["game_room.py","Room.detach","移除旧订阅","Detach the old recipient","原桌不再给此标签发送聊天和牌局更新。","The old room stops delivering chat and table updates to the tab."],
+      ["client-state.mjs","applyTableState","按房间比较","Scope the turn","不同房间可能产生相同的 turnId，必须先比较房间码。","Two rooms can produce the same turnId. Compare room codes before comparing turns."],
+      ["client-state.mjs","resetRoom","只重置本桌状态","Reset room-local state","清空聊天草稿、调额和复盘状态，保留个人造型和本机偏好。","Clear drafts, raise edits and reviews while preserving the profile and local preferences."]
+    ]],
+    [["机器人决策","Bot decisions"],"test_poker.py",[
+      ["turns.py","next_timer","安排思考时间","Schedule a turn","轮到机器人时按 bot_delay_ms 加随机延迟。教学桌学员弃牌或全下时加速。","Bot delay includes jitter. In practice, play speeds up after the student folds or goes all-in."],
+      ["turns.py","play_bot","按模式决策","Choose by mode","职业局先尝试出招，若已推进轮次则不再下注。教学桌走 CoachTable.bot_action。","A career skill may consume the turn, in which case the bot must not bet again. Training uses CoachTable.bot_action."],
+      ["bots.py","choose_bot_action","选择打法","Choose an action","普通桌按房间难度决策。简单看基础牌力，中等考虑位置和赔率，困难还会用公开行动估算对手范围。","Classic rooms choose by level. Easy uses hand strength, medium adds position and pot odds, hard estimates ranges from public actions."],
+      ["table.py","PokerTable.act","统一执行","Use the same rules","机器人和真人使用同一套下注校验、扣款与结算规则，随后由房间广播结果。","Bots and humans use the same bet validation, payments and settlement. The room broadcasts the result."]
+    ]],
+    [["摊牌与分池","Showdown"],"test_poker.py",[
+      ["table.py","PokerTable.finish","退回多余筹码","Refund excess","退回未被跟注的金额。如果仅剩一名玩家，直接派彩，不公开其底牌。","Return uncalled chips. A lone survivor wins without revealing their hole cards."],
+      ["poker.py","distribute_pots","逐池比牌","Resolve each pot","按投入分主池与边池。evaluate_hand 选出最佳五张，双牌面或高低分池分别记录获胜组合。","Split by contribution. evaluate_hand selects the best five. Dual boards and high/low pots record distinct winning hands."],
+      ["client-state.mjs","applyTableState","读取获胜牌组","Read winning hands","客户端从服务器结果中提取赢家、牌面和五张牌。换手后清除上次的选择。","The client takes winners, boards and cards from the server result and resets selection on the next hand."],
+      ["room-ui.mjs","cardMarkup","高亮五张牌","Highlight the five","isWinningCard 区分底牌和公共牌。多组赢家可以逐手查看，乙桌由 career-ui.mjs 绘制。","isWinningCard distinguishes hole cards from the board. Cycle through winners; career-ui.mjs renders the second board."]
+    ]],
+    [["技能与职业","Skills & careers"],"test_career.py",[
+      ["catalog.json","CAREERS","读取定义","Read definitions","浏览器和 Python 分别读取公开的技能、职业与事件说明。这里不存放任何玩家私牌。","Both sides read public skill, career and event definitions. The catalog holds no private cards."],
+      ["rooms.py","Rooms.create","选择牌桌","Choose a table","普通桌使用 PokerTable。教学桌和职业桌分别继承它，不互相依赖。","Classic uses PokerTable. CoachTable and CareerTable each extend it independently."],
+      ["career.py","CareerTable.use_skill","灵感与冷却","Inspiration and cooldowns","只接受合法选项，按实际费用扣除灵感。未出招的手结算后回 1 点。","Check the option, charge its actual cost and recover one point after hands without a skill."],
+      ["career_skills.py","activate","职业分支","Career branch","职业桌校验 career_options 后执行技能。需要选择时，由 career.py 暂停行动并收集答案。","The career table checks career_options before activation. If a choice is needed, career.py pauses play and collects answers."]
+    ]],
+    [["职业事件","Career events"],"test_career.py",[
+      ["career_events.py","select_event","决定事件","Select an event","根据赛程、骚动值、历史和酒馆金决定是否发起投票。","Match progress, heat, prior events and the bank determine whether to start a vote."],
+      ["career_events.py","before_deal","决定参与者","Choose participants","末班渡轮只给留店的玩家发牌，选择上船不改变连接状态。","Only players who stay get cards in the ferry event. Sitting out does not change connection status."],
+      ["career.py","CareerTable.resolve_question","恢复流程","Resume a choice","超时未答者默认选择第一项。回调可能立即打开下一个问题。","Missing answers default to the first option at timeout. The continuation may immediately open a new question."],
+      ["table.py","PokerTable._deal_hand","发给本手玩家","Deal this hand","仅对本手参与者轮转庄位、发牌、扣盲注。","Rotate the button, deal and post blinds only for the participants of this hand."]
+    ]],
+    [["GTO 教学","GTO practice"],"test_coach.py",[
+      ["coach-ui.mjs","lessonPicker","选择首手位置","Choose a starting seat","学员与五名机器人每手各从 50 BB 开始。按钮轮换，学员决策不限时。","The student and five bots start each hand with 50 BB. The button rotates and the student has no timer."],
+      ["coach.py","CoachTable.snapshot","记录决策","Capture a decision","保存当时的可见牌、底池、位置、在局对手和行动顺序，不包含对手底牌或未来发牌。","Record visible cards, pot, position, active opponents and betting history without hidden or future cards."],
+      ["coach_advice.py","review_action","分析取舍","Analyze the trade-off","仅用快照和随机对手估算多人摊牌权益，不回看真实发牌。建议不是求解器的均衡解。","Estimate multiway equity from the snapshot against random holdings, without hindsight. Advice is heuristic, not a solved equilibrium."],
+      ["coach-ui.mjs","review","逐步回看","Review decisions","切换最近十手和每次操作，无人入池时可展开位置开池范围图。","Inspect each decision from the last ten hands and expand the positional opening chart for unopened pots."]
+    ]],
+    [["场景动画","Animated scenes"],"room.spec.mjs",[
+      ["room-ui.mjs","backdropPicker","切换场景","Choose a scene","选择四幅缩略图之一。选择保存在本机，不改变房间或其他玩家的画面。","Choose one of four thumbnails. The preference stays local and does not change the room or other players’ views."],
+      ["room-scene.mjs","RoomScene.setBackdrop","加载所选场景","Load the selection","等待贴图解码。如果用户已切换到另一个场景，丢弃过期结果。","Wait for decoded textures. Ignore a late result if the user has selected a different scene."],
+      ["room-backdrops.mjs","loadBackdrop","加载图层","Load the layers","西雅图咖啡馆先在离屏画布画水波、灯光、雨和渡轮，再按玻璃遮罩裁切，最后叠上热气和五只宠物。赌场与麻将馆使用独立的客人图集。","The Seattle café paints water, lights, rain and the ferry off-screen, clips them to the glass, then adds steam and the five pets. The casino and teahouse use a separate guest atlas."],
+      ["unified-scene.mjs","UnifiedScene.draw","统一计时","Share one clock","同一时刻只绘制首页或牌桌。两者共用暂停偏好，隐藏标签页时停止绘制。","Draw only the café or the table at a time. Both share the pause preference and stop when the tab is hidden."]
+    ]],
+    [["咖啡馆宠物","Café pets"],"pet-animation.test.mjs",[
+      ["seattle.mjs","seattleBackdrop","合成窗景","Compose the bay","昼夜两幅图共用 640×270 网格。玻璃遮罩挡住室内物体，随后才画猫狗。","Both paintings use a 640×270 grid. Mask the bay behind interior objects before painting pets."],
+      ["cafe-pets.mjs","sampleCafePet","采样姿态","Sample a pose","用同一时钟和各自动作周期决定睡眠、迷糊、清醒或动作帧。","One clock and independent cycles select sleeping, drowsy, awake or action poses."],
+      ["cafe-pets.mjs","breathing","保持脚底稳定","Anchor the paws","只对透明图集中的身体逐行抬升，不拉伸窗台和家具。","Lift rows of the masked sprite without stretching the furniture or sill."],
+      ["cafe-pets.mjs","drawCafePets","绘制到背景","Paint the foreground","复用呼吸帧，宠物只存在于画布，不占牌桌座位。","Reuse cached breaths. Pets exist only on the canvas and never occupy player seats."]
+    ]]
+  ]
+}
+</script>
+<!-- Generated by tools/code-map.mjs. -->
+<script id="source-lines" type="application/json">
+{
+  "index.html": {"lines":57},
+  "app.mjs": {"lines":349},
+  "table-controls.mjs": {"lines":144,"submitAction":10},
+  "dialogs.mjs": {"lines":81},
+  "model.mjs": {"lines":60},
+  "client.mjs": {"lines":31},
+  "client-state.mjs": {"lines":155,"readSeatToken":12,"applyTableState":87,"resetRoom":53},
+  "ui.mjs": {"lines":26},
+  "home-ui.mjs": {"lines":45},
+  "editor-ui.mjs": {"lines":134},
+  "room-ui.mjs": {"lines":311,"cardMarkup":27,"backdropPicker":251},
+  "coach-ui.mjs": {"lines":118,"lessonPicker":10,"review":87},
+  "career-ui.mjs": {"lines":97},
+  "room-layout.mjs": {"lines":56},
+  "room-scene.mjs": {"lines":177,"RoomScene.setBackdrop":17},
+  "room-backdrops.mjs": {"lines":16,"loadBackdrop":13},
+  "paint.mjs": {"lines":28},
+  "seattle.mjs": {"lines":185,"seattleBackdrop":139},
+  "cafe-pets.mjs": {"lines":99,"sampleCafePet":35,"breathing":54,"drawCafePets":79},
+  "venues.mjs": {"lines":228},
+  "chips.mjs": {"lines":67},
+  "characters.mjs": {"lines":144},
+  "pixel.mjs": {"lines":170},
+  "unified-scene.mjs": {"lines":465,"UnifiedScene.draw":275},
+  "city-lights.mjs": {"lines":283},
+  "pet-actors.mjs": {"lines":141},
+  "style.css": {"lines":590},
+  "room.css": {"lines":613},
+  "cafe.css": {"lines":168},
+  "coach.css": {"lines":88},
+  "career.css": {"lines":138},
+  "__init__.py": {"lines":1},
+  "__main__.py": {"lines":30},
+  "catalog.py": {"lines":44},
+  "server.py": {"lines":194,"Connection.handle":84},
+  "rooms.py": {"lines":209,"Rooms.connect":27,"Rooms.join":166,"Rooms.create":127},
+  "game_room.py": {"lines":156,"Room.apply_command":100,"Room.send_state":90,"Room.attach":49,"Room.detach":55},
+  "turns.py": {"lines":64,"next_timer":10,"play_bot":52},
+  "seats.py": {"lines":25},
+  "table.py": {"lines":376,"PokerTable.act":199,"PokerTable.finish":291,"PokerTable._deal_hand":152},
+  "poker.py": {"lines":143,"distribute_pots":74},
+  "bots.py": {"lines":219,"choose_bot_action":192},
+  "strategy.py": {"lines":125},
+  "coach.py": {"lines":127,"CoachTable.snapshot":42},
+  "coach_advice.py": {"lines":188,"review_action":127},
+  "career.py": {"lines":419,"CareerTable.use_skill":233,"CareerTable.resolve_question":130},
+  "career_events.py": {"lines":146,"select_event":10,"before_deal":31},
+  "career_skills.py": {"lines":302,"activate":140},
+  "catalog.json": {"lines":242,"CAREERS":42},
+  "test_career.py": {"lines":296},
+  "test_coach.py": {"lines":192},
+  "test_poker.py": {"lines":264},
+  "test_server.py": {"lines":246},
+  "client-state.test.mjs": {"lines":29},
+  "room-layout.test.mjs": {"lines":47},
+  "city-ambience.test.mjs": {"lines":158},
+  "pet-animation.test.mjs": {"lines":106},
+  "playwright.config.mjs": {"lines":31},
+  "demo.spec.mjs": {"lines":216},
+  "career.spec.mjs": {"lines":53},
+  "coach.spec.mjs": {"lines":71},
+  "room.spec.mjs": {"lines":524},
+  "ambience.spec.mjs": {"lines":354},
+  "cafe.spec.mjs": {"lines":210},
+  "code-map.mjs": {"lines":73},
+  "prepare-unified-scene.ps1": {"lines":810},
+  "prepare-characters.ps1": {"lines":337},
+  "prepare-pet-assets.ps1": {"lines":311},
+  "cut-chroma.ps1": {"lines":123},
+  "prepare-round-table.mjs": {"lines":78},
+  "prepare-seated-cast.mjs": {"lines":75},
+  "capture-room.mjs": {"lines":147},
+  "capture-scene.mjs": {"lines":133},
+  "inspect-scene.mjs": {"lines":98},
+  "preview-table.mjs": {"lines":59},
+  "cafe-scene.mjs": {"lines":290},
+  "city-ambience.mjs": {"lines":104},
+  "room-layout-v12.mjs": {"lines":202},
+  "room-scene-v12.mjs": {"lines":301},
+  "room-v12.css": {"lines":287}
+}
+</script>
 <script>
-const sections = [
-  [['浏览器前端','Browser'],'#79d9c0','public',[
-    ['index.html',59,'网页入口、全局控件、画布与样式表','Page entry, global controls, canvas and stylesheets'],
-    ['app.mjs',564,'界面入口、事件绑定、好友邀请、消息处理和重绘','Browser entry, events, friend invitations, messages and rendering','onMessage render submitAction mountRoomScene copyInvite'],
-    ['model.mjs',60,'读取共享数据，处理牌面、角色和昵称','Catalog loading, card labels, avatars and names','loadCatalog cardInfo sanitizeAvatar sanitizeName'],
-    ['client.mjs',31,'WebSocket 收发、连接和断线重连','WebSocket messages, connection lifecycle and reconnect','createClient connect send'],
-    ['client-state.mjs',137,'标签页独立座位、邀请链接、牌局快照、行动请求与获胜牌组','Per-tab seats, invite links, snapshots, action requests and winning hands','sessionStorage readSeatToken saveSeatToken inviteLinks applyTableState actionPayload isWinningCard raisePreset'],
-    ['ui.mjs',26,'头像模板、文本转义与筹码格式化','Avatar markup, escaping and chip formatting','avatarMarkup formatChips'],
-    ['home-ui.mjs',41,'首页菜单、练习模式与加入房间','Home menu, practice modes and room entry','renderHome'],
-    ['editor-ui.mjs',79,'捏脸工坊与造型存档','Character editor and saved looks','openEditor savedLooksMarkup'],
-    ['room-ui.mjs',293,'座位、累计投入、扣款浮字、公共牌、赢家高亮与操作栏','Seats, contributions, payment effects, board, winner highlights and action dock','renderRoom seatMarkup paymentMarkup boardMarkup tableNotice dockMarkup'],
-    ['party-ui.mjs',49,'自由技能操作与私密提示','Free skill controls and private notices','partyMarkup'],
-    ['career-ui.mjs',95,'选职、职业面板、投票与第二牌面','Role picker, career HUD, votes and second board','roster careerHud secondBoard'],
-    ['room-layout.mjs',56,'座位、桌沿、卡牌与筹码坐标','Seat positions, rail, card and chip anchors','seatLayout boardLayout railY'],
-    ['room-scene.mjs',140,'西雅图背景、透明桌面与手臂遮罩','Seattle backdrop, transparent table and wrist masking','RoomScene mount placeForearms'],
-    ['chips.mjs',67,'筹码堆分档与画布绘制','Balance-to-stack conversion and canvas chip sprites','chipStacks paintChips'],
-    ['characters.mjs',144,'角色图集、入座姿势与 J/Q/K 人像','Character atlases, seated poses and court-card art','loadCharacterAtlas drawCourt'],
-    ['pixel.mjs',306,'绘制自定义像素头像和天际线','Custom pixel avatars and skyline drawing','renderAvatar drawSkyline'],
-    ['unified-scene.mjs',480,'首页与牌桌共用的动画循环：雨、月光、邮轮、热气和宠物','Shared café and table animation: rain, moon, ferry, steam and pets','UnifiedScene drawExterior sampleUnifiedFerry setRoomCanvas'],
-    ['city-lights.mjs',283,'城市窗灯闪烁、亮度与光晕','Window light patterns, brightness and glow','CityLightLayer sampleCityLight'],
-    ['pet-actors.mjs',141,'宠物姿势、呼吸与动作时序','Pet poses, breathing and animation timing','samplePetPose'],
-    ['style.css',592,'全局控件、表单、弹窗与基础样式','Global controls, forms, dialogs and base styles'],
-    ['room.css',562,'牌桌图层、卡牌高亮、筹码、名牌与移动端布局','Room layers, card highlights, chips, name tags and mobile layout','winning-card payment-pop hand-total'],
-    ['cafe.css',159,'首页场景、菜单、动画开关与响应式取景','Home scene, menu, motion controls and responsive framing'],
-    ['party.css',71,'自由技能面板、反馈与模式切换样式','Free skills panel, feedback and mode controls'],
-    ['career.css',124,'职业选择、角色卡、事件和镜中双生样式','Career picker, role cards, events and mirror styling']
-  ]],
-  [['Python 后端','Python backend'],'#8fc2ff','backend',[
-    ['__init__.py',1,'Python 后端包','Python backend package'],
-    ['__main__.py',30,'服务入口、监听地址、端口和 Windows 文件传输设置','Server entry, host, port and Windows file transfer settings','python -m backend AIOHTTP_NOSENDFILE'],
-    ['catalog.py',45,'读取共享数据、校验玩家资料、生成牌面名称','Read shared data, validate profiles and label cards','profile face'],
-    ['server.py',194,'aiohttp 静态资源、局域网地址、WebSocket 连接与握手','aiohttp static files, LAN addresses, WebSocket connections and handshake','lan_addresses static_file Connection.handle create_app'],
-    ['rooms.py',345,'建房、邀请限制、加入、重连、计时、机器人调度与按座位广播','Rooms, invitation limits, reconnect, timers, bot scheduling and per-seat updates','Rooms.handle invite_error join schedule timeout send_state broadcast add_bots'],
-    ['table.py',365,'普通德扑状态机、下注合法性、扣款、推进、结算与可见手牌','Classic poker state machine, legal actions, payments, settlement and card privacy','PokerTable start_hand legal_actions act debit pay progress finish view_for'],
-    ['poker.py',141,'洗牌、最佳五张、听牌提示、主池和边池分配','Shuffle, best five cards, draw hints, main and side pot distribution','shuffled_deck rank_five evaluate_hand draw_hint distribute_pots low_hand'],
-    ['bots.py',76,'机器人打牌策略：估算牌力，决定弃牌、过牌、跟注或加注，选择技能','Bot strategy: estimate strength, fold, check, call, raise and select skills','choose_bot_action bot_profile try_party_skill try_career'],
-    ['party.py',227,'自由技能：能量、暗注、信息可见性与赔付','Free skills: energy, secret bets, visibility and payouts','PartyTable options use_skill view_for'],
-    ['career.py',537,'职业赛程、秘密选择、酒馆事件、拍卖与分池','Career matches, private choices, events, auction and settlement','CareerTable Question resolve_question auction settle_skills'],
-    ['career_skills.py',275,'职业技能的可用条件与执行，包括幻术师和占卜师','Career skill eligibility and effects, including mirror and oracle','career_options activate']
-  ]],
-  [['共享数据','Shared data'],'#f6c779','shared',[
-    ['catalog.json',372,'外观限制、花色、自由技能、职业与事件定义','Avatar constraints, suits, free skills, careers and events','AVATAR_LIMITS SKILLS CAREERS EVENTS']
-  ]],
-  [['单元与联机测试','Unit & socket tests'],'#d6a4e7','tests',[
-    ['test_career.py',166,'幻术师隐私、拍卖、全下、分池与成长','Mirror privacy, auction, all-in choices, split pots and growth'],
-    ['test_party.py',181,'自由技能效果、限制与保密','Free skill effects, limits and privacy'],
-    ['test_poker.py',184,'牌型、听牌、下注、机器人、盲注、边池与筹码守恒','Hand ranks, draws, betting rules, bots, blinds, side pots and chip conservation'],
-    ['test_server.py',151,'真实连接、局域网邀请、房间人数、权限和重连','Real sockets, LAN invitations, capacity, authority and reconnection'],
-    ['room-layout.test.mjs',47,'座位几何与筹码堆','Seat geometry and chip stacks'],
-    ['city-ambience.test.mjs',158,'灯光、倒影与环境动画','Light, reflection and ambience behavior'],
-    ['pet-animation.test.mjs',84,'宠物动作周期与遮罩','Pet pose cycles and masks']
-  ]],
-  [['浏览器测试','Browser tests'],'#b09aec','e2e',[
-    ['playwright.config.mjs',31,'浏览器选择、测试服务、超时与追踪配置','Browser choice, test server, timeout and tracing'],
-    ['demo.spec.mjs',195,'机器人、多标签页邀请、重连、捏脸与手机旋转','Bot hand, multi-tab invitations, reconnect, avatar editing and mobile rotation'],
-    ['career.spec.mjs',53,'锁定职业、灵感、重连与事件决策','Role locking, energy, reconnect and event decisions'],
-    ['party.spec.mjs',64,'私密信息、盲跟与自由技能操作','Private results, blind calls and free skill controls'],
-    ['room.spec.mjs',348,'桌沿、手腕、布局、扣款、灯光与赢家高亮','Rail, wrist contact, layout, payments, lights and winner highlights'],
-    ['ambience.spec.mjs',354,'邮轮、热气、雨、窗灯和宠物的像素检测','Pixel checks for ferry, steam, rain, lights and pets'],
-    ['cafe.spec.mjs',210,'慢速图片传输、首页场景、移动端与减少动效','Slow image transfer, home scene, mobile entry and reduced motion']
-  ]],
-  [['美术工具','Art & tools'],'#ffa889','tools',[
-    ['prepare-unified-scene.ps1',810,'生成咖啡馆纹理、遮罩与场景数据','Build café textures, masks and scene metadata'],
-    ['prepare-characters.ps1',337,'制作角色图集','Prepare the character atlas'],
-    ['prepare-pet-assets.ps1',311,'制作宠物精灵图','Prepare pet sprites'],
-    ['cut-chroma.ps1',123,'去除美术原图的绿色背景','Remove green backgrounds from artwork'],
-    ['prepare-round-table.mjs',78,'生成透视圆桌图片','Generate the projected table PNG'],
-    ['prepare-seated-cast.mjs',75,'生成入座角色图与坐标','Build seated character images and metadata'],
-    ['capture-room.mjs',147,'截取实机牌局画面与视频','Capture gameplay screenshots and video'],
-    ['capture-scene.mjs',133,'录制咖啡馆动画预览','Capture café motion previews'],
-    ['inspect-scene.mjs',98,'检查场景素材与动画效果','Inspect scene assets and animation'],
-    ['preview-table.mjs',59,'在不同窗口尺寸预览固定牌面','Render fixed hands at multiple viewport sizes']
-  ]],
-  [['旧版场景','Earlier scenes'],'#97a6ae','public',[
-    ['cafe-scene.mjs',290,'早期咖啡馆渲染器，当前入口不加载','Earlier café renderer, not loaded by the current entry point'],
-    ['city-ambience.mjs',104,'旧版环境动画，仍被测试引用','Earlier ambience module, still used by a test']
-  ]],
-  [['历史归档','Archive'],'#829bae','art-source/archive',[
-    ['room-layout-v12.mjs',202,'第 12 版座位布局快照','V12 seating layout snapshot'],
-    ['room-scene-v12.mjs',301,'第 12 版牌桌场景快照','V12 scene snapshot'],
-    ['room-v12.css',287,'第 12 版牌桌样式','V12 room styles']
-  ]]
-];
-const files = sections.flatMap(([area, color, folder, entries], group) =>
-  entries.map(([name, lines, zh, en, symbols = '']) => {
-    const path = name === 'playwright.config.mjs' ? name : `${folder}/${name}`;
+const { sections, flows } = JSON.parse(document.getElementById('map-data').textContent);
+const locations = JSON.parse(document.getElementById('source-lines').textContent);
+const files = sections.flatMap(([area, color, entries], group) =>
+  entries.map(([path, zh, en, symbols = '']) => {
+    const name = path.split('/').at(-1);
     const search = [path, ...area, zh, en, symbols].join(' ').toLowerCase();
-    return { area, color, path, name, lines, detail: [zh, en], search, group };
+    return { area, color, path, name, lines: locations[name].lines, detail: [zh, en], search, group };
   })
 );
 const sources = new Map(files.map(file => [file.name, file]));
@@ -250,79 +427,6 @@ const runtime = files.filter(file => file.group < 3);
 const total = sum(files), live = sum(runtime);
 let lang = 0, selected = -1, flow = 0;
 const t = (zh, en) => lang ? en : zh;
-
-const flows = [
-  [['玩家加注','Player raise'], [
-    ['app.mjs',224,'submitAction','发送意图','Send intent',
-      '浏览器只发送操作、加注总额和 turnId，不直接改筹码。',
-      'The browser sends the action, raise-to amount and turnId. It does not change balances.'],
-    ['rooms.py',273,'Rooms.handle','核对轮次','Validate the turn',
-      'WebSocket 消息进入玩家所在房间。若 turnId 已过期，服务器拒绝操作。',
-      'The server routes the WebSocket message to the room and rejects stale turn IDs.'],
-    ['table.py',195,'PokerTable.act','扣款并推进','Pay and advance',
-      '校验加注范围。已投入 20，加注至 80 时只扣 60。progress 决定下一位或下一轮。',
-      'Check the legal range. Raising to 80 after posting 20 costs 60. Then progress advances play.'],
-    ['rooms.py',79,'Room.send_state','分座位回传','Reply per seat',
-      'view_for 按玩家隐藏私牌。浏览器收到 state 后更新余额、累计投入和扣款浮字。',
-      'view_for masks private cards for each viewer. The browser updates balances, totals and payment effects.']
-  ]],
-  [['机器人决策','Bot decisions'], [
-    ['rooms.py',153,'Rooms.schedule','安排思考时间','Schedule a turn',
-      '轮到机器人时按 bot_delay_ms 加随机延迟。同一轮的聊天或重连不会重置计时。',
-      'A bot gets a randomized delay based on bot_delay_ms. Chat and reconnects do not reset the turn.'],
-    ['rooms.py',186,'Rooms.timeout','先检查技能','Try a skill',
-      '自由技能或职业模式先尝试出招。若技能已经结束本轮行动，就不再重复下注。',
-      'In party or career mode the bot may try a skill first. A changed turn ID prevents a second action.'],
-    ['bots.py',51,'choose_bot_action','选择打法','Choose an action',
-      '根据底牌、可见公共牌、跟注代价和随机数，在弃牌、过牌、跟注、加注之间选择。修改打法从这里开始。',
-      'Edit bot strategy here. Hole cards, visible board, call price and randomness inform fold, check, call or raise.'],
-    ['table.py',195,'PokerTable.act','统一执行','Use the same rules',
-      '机器人和真人使用同一套下注校验、扣款与结算规则，随后由房间广播结果。',
-      'Bots and humans use the same bet validation, payments and settlement. The room broadcasts the result.']
-  ]],
-  [['摊牌与分池','Showdown'], [
-    ['table.py',283,'PokerTable.finish','退回多余筹码','Refund excess',
-      '退回未被跟注的金额。如果仅剩一名玩家，直接派彩，不公开其底牌。',
-      'Return uncalled chips. A lone survivor wins without revealing their hole cards.'],
-    ['poker.py',72,'distribute_pots','逐池比牌','Resolve each pot',
-      '按投入分主池与边池。evaluate_hand 选出最佳五张，双牌面或高低分池分别记录获胜组合。',
-      'Split by contribution. evaluate_hand selects the best five. Dual boards and high/low pots record distinct winning hands.'],
-    ['client-state.mjs',72,'applyTableState','读取获胜牌组','Read winning hands',
-      '客户端从服务器结果中提取赢家、牌面和五张牌。换手后清除上次的选择。',
-      'The client takes winners, boards and cards from the server result and resets selection on the next hand.'],
-    ['room-ui.mjs',27,'cardMarkup','高亮五张牌','Highlight the five',
-      'isWinningCard 区分底牌和公共牌。多组赢家可以逐手查看，乙桌由 career-ui.mjs 绘制。',
-      'isWinningCard distinguishes hole cards from the board. Cycle through winners; career-ui.mjs renders the second board.']
-  ]],
-  [['技能与职业','Skills & careers'], [
-    ['catalog.json',1,'SKILLS · CAREERS','读取定义','Read definitions',
-      '浏览器和 Python 分别读取公开的技能、职业与事件说明。这里不存放任何玩家私牌。',
-      'Both sides read public skill, career and event definitions. The catalog holds no private cards.'],
-    ['rooms.py',223,'Rooms.create','选择牌桌','Choose a table',
-      '普通桌使用 PokerTable。自由技能桌和职业桌分别继承它，不互相依赖。',
-      'Classic uses PokerTable. PartyTable and CareerTable each extend it independently.'],
-    ['party.py',99,'PartyTable.use_skill','自由技能分支','Party branch',
-      '服务端检查能量、轮次和目标。暗注期间，未跟注者只能看到下注前的余额与扣款记录。',
-      'The server checks energy, timing and targets. A secret raise masks balances and payments until revealed.'],
-    ['career_skills.py',119,'activate','职业分支','Career branch',
-      '职业桌校验 career_options 后执行技能。需要选择时，由 career.py 暂停行动并收集答案。',
-      'The career table checks career_options before activation. If a choice is needed, career.py pauses play and collects answers.']
-  ]],
-  [['夜景动画','Night scene'], [
-    ['server.py',40,'static_file','加载原画','Load the artwork',
-      'Python 提供 public 下的原画、图集与遮罩。两处背景都使用 assets/v06/scene-base.png。',
-      'Python serves images, atlases and masks from public. Both views use assets/v06/scene-base.png.'],
-    ['unified-scene.mjs',277,'UnifiedScene.draw','绘制首页','Draw the café',
-      '将完整底图绘到首页画布，再叠加窗外动效、宠物和咖啡热气。',
-      'Paint the full image on the home canvas, then add the exterior, pets and coffee steam.'],
-    ['room-scene.mjs',30,'RoomScene.mount','切换到牌桌','Mount the table',
-      '入座后挂载独立的背景画布和透明桌面，复用已解码的素材与同一个动画循环。',
-      'Mount a separate backdrop canvas and transparent table, reusing decoded assets and one animation loop.'],
-    ['unified-scene.mjs',309,'drawExterior','共用窗外动效','Share the view',
-      '两处都调用窗外绘制。city-lights.mjs 控制窗灯，sampleUnifiedFerry 计算邮轮位置。',
-      'Both canvases use this pass. city-lights.mjs controls the windows and sampleUnifiedFerry positions the ship.']
-  ]]
-];
 
 function sourceLink(name, content, className = '') {
   const file = sources.get(name);
@@ -346,25 +450,34 @@ function bridge(outbound, protocol, inbound) {
 function drawMap() {
   byId('graph').innerHTML = [
     cluster(t('浏览器界面','Browser UI'), 'public', '#79d9c0', [
-      ['app.mjs','事件与渲染','Events & rendering'],
+      ['app.mjs','启动与重绘','Boot & rendering'],
       ['client.mjs','联机与重连','Connection'],
       ['client-state.mjs','客户端状态','Client state'],
+      ['table-controls.mjs','操作与快捷键','Actions & shortcuts'],
       ['room-ui.mjs','牌桌与高亮','Table & highlights'],
-      ['unified-scene.mjs','夜景动画','Night scene']
+      ['room-scene.mjs','场景生命周期','Scene lifecycle'],
+      ['room-backdrops.mjs','场景入口','Backdrop loader'],
+      ['unified-scene.mjs','共享时钟','Shared clock']
     ]),
     bridge('action', 'WebSocket', 'state'),
     cluster(t('联机与调度','Room services'), 'backend', '#8fc2ff', [
       ['__main__.py','启动服务','Startup'],
       ['server.py','资源与连接','HTTP & sockets'],
-      ['rooms.py','房间、计时与广播','Rooms & timers'],
-      ['bots.py','机器人打牌策略','Bot strategy']
+      ['rooms.py','房间注册与广播','Registry & updates'],
+      ['game_room.py','单桌指令与快照','Commands & views'],
+      ['turns.py','计时与轮次','Timer policy'],
+      ['bots.py','机器人策略','Bot strategy'],
+      ['strategy.py','范围与权益','Ranges & equity']
     ]),
     bridge('act()', 'Python', 'view_for()'),
     cluster(t('牌局引擎','Poker engine'), 'backend', '#d6a4e7', [
       ['table.py','普通德扑与状态机','Classic rules'],
+      ['seats.py','座位与顺序','Seat order'],
       ['poker.py','牌型与分池','Hands & pots'],
-      ['party.py','自由技能','Free skills'],
+      ['coach.py','GTO 教学','GTO practice'],
+      ['coach_advice.py','快照分析','Decision analysis'],
       ['career.py','职业赛程','Career matches'],
+      ['career_events.py','事件与投票','Events & votes'],
       ['career_skills.py','职业技能','Career skills']
     ])
   ].join('');
@@ -374,16 +487,19 @@ function drawMap() {
 }
 
 function showFlow() {
-  const steps = flows[flow][1];
+  const [, test, steps] = flows[flow];
   const names = new Set(steps.map(step => step[0]));
   document.querySelectorAll('.node').forEach(link => link.classList.toggle('active', names.has(link.dataset.source)));
   document.querySelectorAll('[data-flow]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.flow) === flow));
-  byId('steps').innerHTML = steps.map(([name, line, symbol, zh, en, detailZh, detailEn], i) =>
+  byId('steps').innerHTML = steps.map(([name, symbol, zh, en, detailZh, detailEn], i) =>
     `<li class="step" style="--c:${sources.get(name).color}">
       <div><span class="index">0${i+1}</span><code>${symbol}</code></div>
       <h3>${t(zh, en)}</h3><p>${t(detailZh, detailEn)}</p>
-      ${sourceLink(name, `${name}:${line} ↗`)}
+      ${sourceLink(name, `${name}:${locations[name][symbol]} ↗`)}
     </li>`).join('');
+  const command = test.endsWith('.py') ? `.\\.venv\\Scripts\\python.exe -m unittest discover -s tests -p ${test}`
+    : test.endsWith('.spec.mjs') ? `npm.cmd run test:e2e -- ${test}` : `node --test .\\tests\\${test}`;
+  byId('flow-check').innerHTML = `<b>${t('对应测试','Related test')}</b>${sourceLink(test, test)}<code>${command}</code>`;
 }
 
 function showStats() {
@@ -434,10 +550,14 @@ function render() {
   lang = location.hash === '#en' ? 1 : 0;
   document.documentElement.lang = t('zh-CN','en');
   document.title = t('像素牌友会 · 代码导图','Pixel Poker Club · Code map');
+  byId('readme').href = t('../README.md', '../README.en.md');
   document.querySelectorAll('.languages a').forEach(link =>
     link.setAttribute('aria-current', link.hash === t('#zh','#en')));
   const labels = {
     title: ['代码导图','Code map'],
+    readme: ['启动与玩法','Setup & play'],
+    context: ['开发者与代理指南','Contributor & agent guide'],
+    review: ['工程评审与取舍','Engineering review & trade-offs'],
     jump: [`查找 ${files.length} 个源文件 ↓`,`Explore ${files.length} source files ↓`],
     intro: ['浏览器绘制牌桌、发送操作。Python 管理牌局、机器人与筹码，通过 WebSocket 向每个座位发回各自可见的状态。',
             'The browser draws the table and sends actions. Python manages play, bots and chips, sending each seat its own view over WebSocket.'],
@@ -449,8 +569,8 @@ function render() {
     directory: ['源码索引','Source index'],
     find: ['可同时搜索中英文说明、路径和主要函数名。','Search both languages, paths and key function names.'],
     area: ['分类','Area'], file: ['源文件','Source file'], lines: ['行数','Lines'], detail: ['主要职责','Responsibility'],
-    note: ['2026-12-18 静态快照 · 行数包含空行和注释，不代表复杂度。统计不含依赖、报告、文档、清单、图片和生成的美术数据。',
-           'Snapshot · 18 Dec 2026. Line counts include blank lines and comments. They do not measure complexity. Dependencies, reports, docs, manifests, images and generated art data are excluded.']
+    note: ['离线快照 · 行数包含空行和注释，不代表复杂度。统计不含依赖、报告、文档、清单、图片和生成的美术数据。更新定位：node tools\\code-map.mjs --write',
+           'Offline snapshot. Line counts include comments and blanks, not complexity. Dependencies, reports, docs, manifests, images and generated art data are excluded. Refresh: node tools\\code-map.mjs --write']
   };
   for (const [id, text] of Object.entries(labels)) byId(id).textContent = text[lang];
   byId('query').placeholder = t('试试：机器人、边池、邮轮、choose_bot_action','Try bots, side pots, ferry or choose_bot_action');

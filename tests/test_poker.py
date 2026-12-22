@@ -5,6 +5,8 @@ from unittest.mock import patch
 from backend.bots import choose_bot_action
 from backend.catalog import GameError
 from backend.poker import distribute_pots, draw_hint, evaluate_hand, shuffled_deck
+from backend.seats import hand_positions
+from backend.strategy import PREMIUM, equity_vs_ranges
 from backend.table import Player, PokerTable
 
 
@@ -146,17 +148,95 @@ class PokerTests(unittest.TestCase):
         with self.assertRaises(GameError):
             fresh.add_player("extra")
 
+    def test_full_table_frees_departures_after_accounting_for_their_bets(self):
+        t = game(10)
+        t.act("3", "raise", 60)
+        t.act("4", "call")
+        for seat in (5, 6, 7, 8, 9, 0, 1, 2):
+            t.leave(str(seat))
+        self.assertEqual(t.pot, 150)
+        self.assertEqual(len(t.players), 10)
+        t.leave("4")
+        self.assertEqual(t.result["pot"], 150)
+        self.assertEqual(t.player("3").chips, 1090)
+        self.assertEqual([p.id for p in t.players], ["3"])
+        t.add_player("new")
+        t.start_hand()
+        self.assertTrue(t.player("new").in_hand)
+
     @patch("backend.bots.randbelow")
-    def test_bot_decisions(self, roll):
+    def test_easy_retains_basic_decisions(self, roll):
         t = game(2)
         t.players[0].cards = cards("As Ac")
         roll.return_value = 5
-        self.assertEqual(choose_bot_action(t), ("raise", 40))
+        self.assertEqual(choose_bot_action(t, "easy"), ("raise", 40))
         roll.return_value = 80
-        self.assertEqual(choose_bot_action(t), ("call", None))
+        self.assertEqual(choose_bot_action(t, "easy"), ("call", None))
+        self.assertEqual(choose_bot_action(t, "medium"), ("raise", 50))
         t.act("0", "raise", 500)
         t.players[1].cards = cards("2s 3c")
+        self.assertEqual(choose_bot_action(t, "easy"), ("fold", None))
+
+    def test_position_and_blind_defense_change_bot_play(self):
+        t = game(6)
+        t.player(t.to_act).cards = cards("As 9d")
         self.assertEqual(choose_bot_action(t), ("fold", None))
+        for _ in range(3):
+            t.act(t.to_act, "fold")
+        t.player(t.to_act).cards = cards("As 9d")
+        self.assertEqual(choose_bot_action(t), ("raise", 50))
+        t.act(t.to_act, "raise", 50)
+        t.act(t.to_act, "fold")
+        t.player(t.to_act).cards = cards("Qs Qh")
+        self.assertEqual(choose_bot_action(t, "hard"), ("raise", 200))
+        t.player(t.to_act).cards = cards("Ac Kc")
+        t.act(t.to_act, "call")
+        t.board = cards("2s 5c 7d")
+        t.player(t.to_act).cards = cards("9s 3c")
+        self.assertEqual(choose_bot_action(t, "medium"), ("check", None))
+
+    def test_positions_include_folds_not_mid_hand_arrivals(self):
+        t = PokerTable()
+        for seat in (8, 2, 5, 0):
+            t.add_player(str(seat), seat=seat)
+        t.dealer_seat = 5
+        t.start_hand()
+        t.act(t.to_act, "fold")
+        t.add_player("waiting", seat=7)
+        self.assertEqual(hand_positions(t.players, t.dealer_seat),
+                         {"8": "BTN", "0": "SB", "2": "BB", "5": "CO"})
+
+    def test_hard_squeezes_and_respects_short_stacks(self):
+        t = game(5, {2: 120})
+        t.act(t.to_act, "fold")
+        t.act(t.to_act, "raise", 50)
+        t.act(t.to_act, "call")
+        t.act(t.to_act, "fold")
+        t.player(t.to_act).cards = cards("As Qd")
+        self.assertEqual(choose_bot_action(t, "medium"), ("call", None))
+        self.assertEqual(choose_bot_action(t, "hard"), ("raise", 120))
+        t.act(t.to_act, "raise", 120)
+        t.player(t.to_act).cards = cards("Ad Ac")
+        t.act(t.to_act, "fold")
+        t.player(t.to_act).cards = cards("Ks Kd")
+        self.assertEqual(choose_bot_action(t, "hard"), ("call", None))
+
+    @patch("backend.bots.randbelow", return_value=50)
+    def test_hard_uses_visible_actions_not_hidden_cards(self, _roll):
+        t = game(3)
+        t.act("0", "raise", 50)
+        t.act("1", "call")
+        t.act("2", "call")
+        t.board = cards("2s 6s 9s")
+        t.player("1").cards = cards("As Ks")
+        decision = choose_bot_action(t, "hard")
+        self.assertEqual(decision, ("raise", 135))
+        t.player("0").cards = cards("9d 9h")
+        t.player("2").cards = cards("3c 4c")
+        t.deck.reverse()
+        self.assertEqual(choose_bot_action(t, "hard"), decision)
+        board = cards("Ts Js Qs Ks As")
+        self.assertAlmostEqual(equity_vs_ranges(cards("3d 4d"), board, [(PREMIUM, 5, 3)] * 5), 1 / 6)
 
     def test_random_games_preserve_chips_and_cards(self):
         rng = random.Random(937)

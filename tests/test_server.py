@@ -5,6 +5,7 @@ from unittest.mock import patch
 from aiohttp import WSMsgType
 from aiohttp.test_utils import TestClient, TestServer
 
+from backend.rooms import Rooms
 from backend.server import create_app, lan_addresses
 
 
@@ -16,6 +17,24 @@ async def receive(ws, kind="state", predicate=lambda m: True):
                 return data
             if data["type"] == "error":
                 raise AssertionError(data["message"])
+
+
+class RoomLifecycleTests(unittest.TestCase):
+    def test_expired_offline_seat_is_released_in_an_occupied_room(self):
+        game = Rooms()
+        self.addCleanup(game.close)
+        updates = []
+        host = game.connect({"name": "Host"}, updates.append)
+        other = game.connect({"name": "Guest"}, lambda data: None)
+        game.create(host, {})
+        game.join(other, host.code)
+        game.disconnect(other)
+        game.expire()
+        self.assertEqual(len(updates[-1]["table"]["players"]), 2)
+        other.last_seen -= 86_400_001
+        game.expire()
+        self.assertEqual([p["id"] for p in updates[-1]["table"]["players"]], [host.id])
+        self.assertNotIn(other.token, game.sessions)
 
 
 class ServerTests(unittest.IsolatedAsyncioTestCase):
@@ -68,6 +87,55 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         await guest.send_json({"type": "join", "code": lobby["room"]["code"]})
         self.assertEqual((await receive(guest, "error"))["message"], started["room"]["inviteError"])
 
+    async def test_coaching_is_private_untimed_and_manually_advanced(self):
+        host, identity = await self.connect("Student")
+        guest, _ = await self.connect("Other")
+        await host.send_json({"type": "create", "mode": "gto"})
+        first = await receive(host)
+        self.assertIsNone(first["room"]["botLevel"])
+        self.assertEqual(len(first["table"]["players"]), 6)
+        self.assertEqual(sum(p["isBot"] for p in first["table"]["players"]), 5)
+        self.assertEqual(first["table"]["coach"]["position"], "UTG")
+        self.assertEqual(first["table"]["toAct"], identity["playerId"])
+        self.assertIsNone(first["actionDeadline"])
+        self.assertTrue(first["room"]["practice"])
+        await guest.send_json({"type": "join", "code": first["room"]["code"]})
+        self.assertIn("教学桌", (await receive(guest, "error"))["message"])
+        for message in [{"type": "addBots"}, {"type": "rebuy"}, {"type": "skill"},
+                        {"type": "create", "mode": "party"}, {"type": "create", "mode": "gto", "lesson": "river"},
+                        {"type": "create", "mode": "gto", "position": "invalid"}]:
+            await host.send_json(message)
+            await receive(host, "error")
+        await host.send_json({"type": "action", "turnId": first["table"]["turnId"], "action": "fold"})
+        done = await receive(host, predicate=lambda m: m["table"]["phase"] == "showdown")
+        self.assertIsNone(done["nextHandAt"])
+        self.assertEqual(done["table"]["coach"]["reviews"][0]["decisions"][0]["opponents"], 5)
+        await host.close()
+        host, _ = await self.connect("Student", identity["token"])
+        restored = await receive(host)
+        self.assertEqual(restored["table"]["coach"]["reviews"], done["table"]["coach"]["reviews"])
+        await host.send_json({"type": "start"})
+        second = await receive(host, predicate=lambda m: m["table"]["toAct"] == identity["playerId"])
+        self.assertEqual(second["table"]["handNo"], 2)
+        self.assertEqual(second["table"]["coach"]["position"], "BB")
+        self.assertEqual(len(second["table"]["players"]), 6)
+        self.assertIsNone(second["actionDeadline"])
+
+    async def test_classic_bot_level_belongs_to_room(self):
+        host, _ = await self.connect("Host")
+        guest, _ = await self.connect("Guest")
+        await host.send_json({"type": "create", "botLevel": "hard"})
+        initial = await receive(host)
+        for value in ("expert", [], None):
+            await host.send_json({"type": "create", "botLevel": value})
+            self.assertIn("难度", (await receive(host, "error"))["message"])
+        await guest.send_json({"type": "join", "code": initial["room"]["code"], "botLevel": "easy"})
+        self.assertEqual((await receive(guest))["room"]["botLevel"], "hard")
+        await host.send_json({"type": "addBots", "botLevel": "easy"})
+        added = await receive(guest)
+        self.assertEqual(added["room"]["botLevel"], "hard")
+        self.assertTrue(added["table"]["players"][-1]["isBot"])
+
     async def test_capacity_authority_and_reconnect(self):
         host, _ = await self.connect("Host")
         friend, identity = await self.connect("Friend")
@@ -107,6 +175,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chat["actionDeadline"], playing["actionDeadline"])
         await extra.send_json({"type": "create", "practice": True})
         practice = await receive(extra)
+        self.assertEqual(practice["room"]["botLevel"], "medium")
         self.assertEqual(len(practice["table"]["players"]), 5)
         self.assertNotEqual(practice["room"]["code"], code)
 
@@ -149,3 +218,29 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((message.type, message.data), (WSMsgType.CLOSE, 4001))
         await second.send_json({"type": "create"})
         self.assertEqual((await receive(second))["playerId"], identity["playerId"])
+
+    async def test_host_handoff_and_broadcasts_follow_the_current_room(self):
+        host, original = await self.connect("Host")
+        guest, other = await self.connect("Guest")
+        await host.send_json({"type": "create"})
+        code = (await receive(host))["room"]["code"]
+        await guest.send_json({"type": "join", "code": code})
+        await receive(guest)
+        await host.close()
+        promoted = await receive(guest)
+        self.assertEqual(promoted["room"]["hostId"], other["playerId"])
+
+        host, _ = await self.connect("Host", original["token"])
+        self.assertEqual((await receive(host))["room"]["hostId"], other["playerId"])
+        await receive(guest)
+        await guest.send_json({"type": "create"})
+        new_code = (await receive(guest))["room"]["code"]
+        self.assertNotEqual(new_code, code)
+        self.assertEqual((await receive(host))["room"]["hostId"], original["playerId"])
+
+        # Each send is a barrier: a stale subscription would surface before the second reply.
+        await host.send_json({"type": "chat", "text": "first room"})
+        await receive(host)
+        await guest.send_json({"type": "chat", "text": "second room"})
+        messages = (await receive(guest))["room"]["messages"]
+        self.assertEqual([m["text"] for m in messages], ["second room"])

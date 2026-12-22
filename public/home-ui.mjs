@@ -1,4 +1,5 @@
 import { avatarMarkup, escape } from './ui.mjs';
+import { BOT_LEVELS } from './model.mjs';
 
 export function renderHome(state, initialRoomCode) {
   return `<section class="home-view">
@@ -7,14 +8,17 @@ export function renderHome(state, initialRoomCode) {
       <div class="scene-overline"><i></i> A LITTLE POKER, A LITTLE PEACE.</div>
       <h1>雨还在下，<br><span>先坐一会儿。</span></h1>
       <p class="scene-description">一杯热咖啡，一局慢慢来的牌。<br>窗外是西雅图的雨夜，窗内有等你的座位。</p>
-      ${state.partyEnabled ? `<div class="mode-switch" aria-label="牌局模式">
-        <button data-mode-choice="classic" aria-pressed="${state.mode === 'classic'}">♠ 普通德扑</button>
-        <button data-mode-choice="party" aria-pressed="${state.mode === 'party'}" data-testid="party-mode">✦ 自由技能</button>
-      </div>` : ''}
+      ${state.coachEnabled ? '<button class="career-enter coach-enter" data-action="coach-select" data-testid="gto-mode"><b>♧ GTO 教学</b><span>六人桌 ›</span></button>' : ''}
       ${state.careerEnabled ? '<button class="career-enter" data-action="career-select" data-testid="career-mode"><b>✦ 职业娱乐局</b><span>12 职业 ›</span></button>' : ''}
-      <button class="button cafe-enter" data-action="practice" data-testid="practice"><span>♠</span><span>${state.mode === 'party' ? '技能练习 · 12 角色' : '单人练习，先玩一手'}</span><span>→</span></button>
+      <div class="bot-level" role="radiogroup" aria-label="普通桌 AI 难度">
+        <b>普通桌 AI</b>
+        ${Object.entries(BOT_LEVELS).map(([key, label]) => `<label>
+          <input type="radio" name="bot-level" value="${key}" ${state.botLevel === key ? 'checked' : ''}>
+          <span>${label}</span></label>`).join('')}
+      </div>
+      <button class="button cafe-enter" data-action="practice" data-testid="practice"><span>♠</span><span>单人练习，先玩一手</span><span>→</span></button>
       <div class="scene-secondary-actions">
-        <button data-action="create" data-testid="create-room">${state.mode === 'party' ? '创建娱乐房' : '创建好友房'} <span>↗</span></button><i></i>
+        <button data-action="create" data-testid="create-room">创建好友房 <span>↗</span></button><i></i>
         <button data-action="toggle-join" data-testid="open-join" aria-expanded="${state.joinOpen}" aria-controls="cafe-join">输入房间码 <span>⌄</span></button>
       </div>
       <div class="cafe-join" id="cafe-join" ${state.joinOpen ? '' : 'hidden'}>

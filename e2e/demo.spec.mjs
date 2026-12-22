@@ -1,5 +1,26 @@
 import { test, expect } from '@playwright/test';
 
+test('classic AI defaults to medium and keeps the chosen level for practice and friend rooms', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#connection')).toHaveClass(/online/);
+  await expect(page.getByRole('radio', { name: '中等' })).toBeChecked();
+  await page.getByRole('radio', { name: '困难' }).check();
+  await page.reload();
+  await expect(page.locator('#connection')).toHaveClass(/online/);
+  await expect(page.getByRole('radio', { name: '困难' })).toBeChecked();
+  await page.getByTestId('practice').click();
+  await expect(page.getByTestId('bot-level')).toHaveText('AI 困难');
+  await page.reload();
+  await expect(page.getByTestId('bot-level')).toHaveText('AI 困难');
+  await page.locator('[data-action="leave-prompt"]').click();
+  await page.locator('[data-action="leave"]').click();
+  await page.getByRole('radio', { name: '简单' }).check();
+  await page.getByTestId('create-room').click();
+  await page.getByTestId('add-bot').click();
+  await expect(page.getByTestId('player-count')).toHaveText('2/10');
+  await expect(page.getByTestId('bot-level')).toHaveText('AI 简单');
+});
+
 test('customizes an avatar and plays a real bot hand at a ten-seat table', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

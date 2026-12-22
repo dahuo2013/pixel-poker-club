@@ -7,7 +7,6 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = json.loads((ROOT / "shared" / "catalog.json").read_text(encoding="utf-8"))
 ROLES = {role["id"]: role for role in CATALOG["CAREERS"]}
 EVENTS = CATALOG["EVENTS"]
-SKILLS = {skill["id"]: skill for skill in CATALOG["SKILLS"]}
 SUITS = CATALOG["SUITS"]
 RANKS = [str(i) for i in range(2, 11)] + ["J", "Q", "K", "A"]
 

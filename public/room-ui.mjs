@@ -1,14 +1,14 @@
-import { CHARACTERS, cardInfo, roleOf } from './model.mjs';
+import { BOT_LEVELS, CHARACTERS, cardInfo, roleOf } from './model.mjs';
 import { avatarMarkup, escape, formatChips } from './ui.mjs';
 import { seatLayout, boardLayout, CHARACTER_PIXEL } from './room-layout.mjs';
 import { characterPose, drawCourt } from './characters.mjs';
 import { paintChips } from './chips.mjs';
 import { careerHud, secondBoard } from './career-ui.mjs';
-import { partyMarkup } from './party-ui.mjs';
+import { coachHud } from './coach-ui.mjs';
 import { isWinningCard } from './client-state.mjs';
+import { BACKDROPS } from './room-backdrops.mjs';
 
 const ACTION_LABELS = {
-  magic: '暗加注', blindCall: '盲跟',
   fold: '弃牌', check: '过牌', call: '跟注', raise: '加注', bet: '下注',
   allIn: '全下', smallBlind: '小盲', bigBlind: '大盲',
 };
@@ -117,7 +117,7 @@ function seatMarkup(state, relative, player) {
   const status = seatStatus(player, table, acting);
   const dealer = player.seat === table.dealerSeat && table.handNo;
   const tag = self ? '' : `<button class="seat-tag" type="button" aria-label="放大查看${escape(player.name)}的手牌和筹码" style="${placeAt(layout.label)}">
-      <span class="tag-name">${player.wanted ? '<b class="wanted">通缉</b>' : ''}[${escape(player.name)}]${player.isBot ? '' : '<i class="player-dot"></i>'}</span>
+      <span class="tag-name">${player.position ? `<b class="seat-position">${escape(player.position)}</b> ` : ''}[${escape(player.name)}]${player.isBot ? '' : '<i class="player-dot"></i>'}</span>
       ${player.role ? `<span class="career-tag">${roleOf(player.role).name}</span>` : ''}
       <span class="tag-chips">${formatChips(player.chips)}</span>
       ${contributionMarkup(player)}
@@ -152,9 +152,8 @@ export function inspectMarkup(state) {
   const amount = player ? player.chips : state.table.pot;
   const cards = player ? player.cards : state.table.board;
   const caption = player ? `${escape(player.name)} · 剩余 ${formatChips(amount)}` : `底池 ${formatChips(amount)}`;
-  const masked = state.table.party?.blind && (!player || ['magic', 'blindCall'].includes(player.lastAction?.type));
   return `<button type="button" class="table-detail" aria-label="关闭放大视图">
-    <span>${caption}${player?.inHand ? ` · 本手投入 ${formatChips(player.totalBet)}` : ''}${masked ? '（暗注前）' : player?.bet && state.table.phase !== 'showdown' ? ` · 本轮投入 ${formatChips(player.bet)}` : ''}</span>
+    <span>${caption}${player?.inHand ? ` · 本手投入 ${formatChips(player.totalBet)}` : ''}${player?.bet && state.table.phase !== 'showdown' ? ` · 本轮投入 ${formatChips(player.bet)}` : ''}</span>
     <span class="detail-cards">${cards.map(card => cardMarkup(state, card, player?.id)).join('')}${chipsMarkup(amount)}</span>
     <span class="detail-close">×</span></button>`;
 }
@@ -163,7 +162,7 @@ function boardMarkup(state) {
   const table = state.table;
   const layout = boardLayout();
   if (table.phase === 'lobby') return '';
-  return `<div class="pot-display" style="${placeAt(layout.pot)}">${table.pot ? chipsMarkup(table.pot, 'pot-chips') : ''}<strong>${table.party?.blind ? '暗注前' : table.phase === 'showdown' ? '本手底池' : '底池'}: ${formatChips(table.pot)}</strong></div>
+  return `<div class="pot-display" style="${placeAt(layout.pot)}">${table.pot ? chipsMarkup(table.pot, 'pot-chips') : ''}<strong>${table.phase === 'showdown' ? '本手底池' : '底池'}: ${formatChips(table.pot)}</strong></div>
     <div class="room-board" style="${placeAt(layout.board)}"><div class="community-cards ${table.board.length === 6 ? 'six-board' : ''}" data-testid="board">${Array.from({ length: Math.max(5,table.board.length) }, (_, index) => cardMarkup(state, table.hiddenRiver && index === 4 ? null : table.board[index])).join('')}</div></div>`;
 }
 
@@ -203,11 +202,21 @@ function heroPanelMarkup(state) {
   </section>`;
 }
 
+export function raiseLabel({ table, raiseTo }) {
+  const label = raiseTo === table.legal.maxRaiseTo ? '全下' : table.currentBet ? '加注至' : '下注';
+  return `${label} <span id="raise-button-amount">${formatChips(raiseTo)}</span> <kbd>R</kbd>`;
+}
+
 function dockMarkup(state) {
   const table = state.table;
   if (table.career?.question || table.career?.complete) return '';
   const me = table.players.find(player => player.id === state.playerId);
   const legal = table.legal;
+  if (table.coach && table.result) {
+    return `<div class="action-dock idle-dock">
+      <button class="pixel-button compact tone-dark" data-action="coach-review">本手复盘</button>
+      <button class="pixel-button compact tone-call" data-action="start">下一手 →</button></div>`;
+  }
   if (!legal) {
     const isHost = state.room.hostId === state.playerId;
     let message = '等朋友入座，就可以开始了。';
@@ -219,19 +228,15 @@ function dockMarkup(state) {
         : table.phase === 'showdown' && isHost ? '<button class="pixel-button tone-call compact" data-action="start">立即下一手 →</button>' : ''}
     </div>`;
   }
-  if (table.party?.blind) return `<div class="action-dock active-dock blind-dock" data-testid="action-dock">
-    <div class="your-turn-label"><strong>暗加注</strong> 跟注即扣款，最多 ${formatChips(table.party.risk)} <span data-turn-seconds></span>s</div>
-    <div class="action-grid"><button class="pixel-button tone-fold" data-action="poker-fold" data-testid="fold">弃牌</button>
-    <button class="pixel-button tone-call" data-action="poker-call" data-testid="check-call">盲跟 · 揭晓并扣款</button></div></div>`;
   const disabled = state.pendingAction || !state.connected ? 'disabled' : '';
   const raiseOff = !legal.canRaise ? 'disabled' : disabled;
   return `<div class="action-dock active-dock" data-testid="action-dock">
-    <div class="your-turn-label"><span class="live-dot"></span><strong>轮到你</strong><span>${legal.canCheck ? '可以过牌' : `跟注 ${formatChips(legal.callAmount)}`} · 底池 ${formatChips(table.pot)}</span><div class="turn-time-track"><i id="turn-time-fill"></i></div></div>
+    <div class="your-turn-label"><span class="live-dot"></span><strong>轮到你</strong><span>${legal.canCheck ? '可以过牌' : `跟注 ${formatChips(legal.callAmount)}`} · 底池 ${formatChips(table.pot)}</span>${table.coach ? '' : '<div class="turn-time-track"><i id="turn-time-fill"></i></div>'}</div>
     <div class="action-grid">
       <button class="pixel-button tone-fold" data-action="poker-fold" data-testid="fold" ${disabled}>弃牌<kbd>F</kbd></button>
       <button class="pixel-button tone-call" data-action="${legal.canCheck ? 'poker-check' : 'poker-call'}" data-testid="check-call" ${disabled}>${legal.canCheck ? '过牌' : '跟注'}<small>${legal.canCheck ? 'CHECK' : formatChips(legal.callAmount)}</small><kbd>C</kbd></button>
       <div class="raise-box ${!legal.canRaise ? 'unavailable' : ''}">
-        <button class="pixel-button tone-raise" data-action="poker-raise" data-testid="raise" ${raiseOff}>${state.raiseTo === legal.maxRaiseTo ? '全下' : table.currentBet ? '加注至' : '下注'} <span id="raise-button-amount">${formatChips(state.raiseTo)}</span><kbd>R</kbd></button>
+        <button class="pixel-button tone-raise" data-action="poker-raise" data-testid="raise" ${raiseOff}>${raiseLabel(state)}</button>
         <button class="adjust-raise" data-action="adjust-raise" aria-controls="raise-tools" aria-expanded="false" ${raiseOff}>调额</button>
         <div id="raise-tools">
         <div class="bet-input-row"><span>${formatChips(legal.minRaiseTo)}</span><input id="raise-range" aria-label="加注总额" type="range" min="${legal.minRaiseTo}" max="${legal.maxRaiseTo}" value="${state.raiseTo}" ${!legal.canRaise ? 'disabled' : ''}><span>${formatChips(legal.maxRaiseTo)}</span><label class="sr-only" for="raise-number">本轮总额</label><input id="raise-number" type="number" min="${legal.minRaiseTo}" max="${legal.maxRaiseTo}" value="${state.raiseTo}" ${!legal.canRaise ? 'disabled' : ''}></div>
@@ -243,6 +248,14 @@ function dockMarkup(state) {
   </div>`;
 }
 
+export function backdropPicker(selected) {
+  return `<div class="backdrop-picker">${BACKDROPS.map(({ id, name, detail }) =>
+    `<button data-backdrop-choice="${id}" aria-pressed="${id === selected}">
+      <img src="/assets/room/${id}${id.startsWith('seattle-') ? '-thumb' : ''}.png" alt="" width="640" height="270">
+      <strong>${name}</strong><small>${detail}</small>
+    </button>`).join('')}</div>`;
+}
+
 export function renderRoom(state) {
   const table = state.table;
   const room = state.room;
@@ -251,7 +264,6 @@ export function renderRoom(state) {
   const clockwise = player => (player.seat - me.seat + 10) % 10;
   const playerByRelative = [...table.players].sort((a, b) => clockwise(a) - clockwise(b));
   const seats = playerByRelative.map((player, index) => seatMarkup(state, index, player));
-  // The stage keeps the art's 16:9 grid; CSS scales it to cover the window and the panels float above it.
   return `<section class="room-view immersive ${seats.length > 5 ? 'compact-table' : 'classic-table'} ${seats.length % 2 === 0 ? 'center-seat' : ''}" data-mode="wide">
     <div class="room-viewport">
       <div class="table-scene room-stage" data-mode="wide" data-turn-id="${escape(table.turnId)}" data-hand="${table.handNo}" data-phase="${table.phase}">
@@ -268,11 +280,17 @@ export function renderRoom(state) {
       </div>
     </div>
     <div class="room-toolbar">
-      <div class="room-title"><span class="room-backdrop-icon">♠</span><div><span class="eyebrow small">${room.practice ? 'PRACTICE' : 'FRIENDS'} · 西雅图夜湾</span><h1>${room.practice ? '雨夜练习桌' : '今晚的好友局'} <span class="room-code" data-testid="room-code">${escape(room.code)}</span></h1>
-        <div class="room-hud"><span>盲注 ${table.smallBlind}/${table.bigBlind}</span><span>第 ${String(table.handNo).padStart(2, '0')} 手</span><span class="table-street">${PHASE_LABELS[table.phase]}${table.phase === 'lobby' ? '' : ` · ${table.board.length}/5`}</span>${host ? '<span class="host-chip">✦ 房主</span>' : ''}</div></div></div>
-      <div class="room-toolbar-actions"><span class="room-count"><i class="live-dot"></i><b data-testid="player-count">${table.players.length}/10</b> 人</span><button class="pixel-button compact tone-dark" data-action="copy-link" data-testid="copy-link">邀请朋友</button>${host && table.players.length < 10 ? '<button class="pixel-button compact tone-dark" data-action="add-bot" data-testid="add-bot">＋ 机器人</button><button class="icon-button fill-bots" data-action="fill-bots" data-testid="fill-bots" title="补满到 10 人" aria-label="补满到十人">10</button>' : ''}<button class="icon-button" data-action="toggle-sound" title="${state.sound ? '关闭声音' : '开启声音'}" aria-label="${state.sound ? '关闭声音' : '开启声音'}">${state.sound ? '♪' : '♪̸'}</button><button class="icon-button" data-action="help" title="玩法小抄" aria-label="玩法小抄">?</button><button class="icon-button" data-action="fullscreen" data-testid="fullscreen" title="全屏" aria-label="切换全屏">⛶</button><button class="icon-button" data-action="leave-prompt" title="离开牌桌" aria-label="离开牌桌">↗</button></div>
+      <div class="room-title"><span class="room-backdrop-icon">♠</span><div><span class="eyebrow small">${room.practice ? 'PRACTICE' : 'FRIENDS'}</span><h1>${room.practice ? '单人练习桌' : '今晚的好友局'} <span class="room-code" data-testid="room-code">${table.coach ? 'GTO 教学' : escape(room.code)}</span></h1>
+        <div class="room-hud"><span>盲注 ${table.smallBlind}/${table.bigBlind}</span><span>第 ${String(table.handNo).padStart(2, '0')} 手</span><span class="table-street">${PHASE_LABELS[table.phase]}${table.phase === 'lobby' ? '' : ` · ${table.board.length}/5`}</span>${host ? '<span class="host-chip">✦ 房主</span>' : ''}</div>
+        <button class="backdrop-toggle" data-action="backdrops" aria-haspopup="dialog" aria-label="切换牌桌背景">场景<span></span> ▾</button>
+      </div></div>
+      <div class="room-toolbar-actions">
+        ${table.coach ? `<span class="room-count"><b data-testid="player-count">${table.players.length}/6</b> 人 · 不限时</span>` : `<span class="room-count"><i class="live-dot"></i><b data-testid="player-count">${table.players.length}/10</b> 人${room.botLevel ? ` · <span data-testid="bot-level">AI ${BOT_LEVELS[room.botLevel]}</span>` : ''}</span>
+          <button class="pixel-button compact tone-dark" data-action="copy-link" data-testid="copy-link">邀请朋友</button>
+          ${host && table.players.length < 10 ? '<button class="pixel-button compact tone-dark" data-action="add-bot" data-testid="add-bot">＋ 机器人</button><button class="icon-button fill-bots" data-action="fill-bots" data-testid="fill-bots" title="补满到 10 人" aria-label="补满到十人">10</button>' : ''}`}
+        <button class="icon-button" data-action="toggle-sound" title="${state.sound ? '关闭声音' : '开启声音'}" aria-label="${state.sound ? '关闭声音' : '开启声音'}">${state.sound ? '♪' : '♪̸'}</button><button class="icon-button" data-action="help" title="玩法小抄" aria-label="玩法小抄">?</button><button class="icon-button" data-action="fullscreen" data-testid="fullscreen" title="全屏" aria-label="切换全屏">⛶</button><button class="icon-button" data-action="leave-prompt" title="离开牌桌" aria-label="离开牌桌">↗</button></div>
     </div>
-    ${table.party ? partyMarkup(state, me, playerByRelative) : ''}
+    ${table.coach ? coachHud(state) : ''}
     ${table.career ? careerHud(state) : ''}
     <div class="reconnect-banner" id="reconnect-banner" ${state.connected ? 'hidden' : ''}>正在重新连接，座位和牌局会为你保留。${state.stopped ? '请刷新页面切换到此窗口。' : ''}</div>
     <aside class="room-social ${state.socialOpen ? 'open' : ''}" data-tab="${state.socialTab}" aria-label="聊天与牌局动态">

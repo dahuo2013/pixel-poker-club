@@ -9,7 +9,7 @@ async function loadCatalog() {
 
 const catalog = await loadCatalog();
 
-export const { DEFAULT_AVATAR, AVATAR_LIMITS, SUITS, SKILLS, EFFECTS, ENERGY, STREETS,
+export const { DEFAULT_AVATAR, AVATAR_LIMITS, SUITS, ULTIMATE_COST, BOT_LEVELS,
   CAREERS, EVENTS, EVOLUTIONS, PATHS, MATCH_LENGTH } = catalog;
 export const roleOf = id => CAREERS.find(role => role.id === id);
 

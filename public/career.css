@@ -35,6 +35,14 @@
 .career-grid section { display: grid; gap: 7px; grid-template-rows: auto repeat(4,1fr); }
 .career-grid h3 { text-align: center; color: var(--accent); font-size: 14px; }
 .career-grid button { text-align: left; padding: 8px; background: #160f19aa; }
+.career-grid button small { float: right; color: inherit; font-size: .78em; }
+.role-sheet .role-plan { border-top: 1px solid #684650; padding-top: 8px; color: #e7b986; font-size: 12px; }
+.night-token .role-status { color: #ebce98; }
+.room-seat .skill-effect {
+  transform: translate(-50%, -110%); width: max-content; padding: 4px 7px; background: #402050;
+  color: #ffe0a0; border: 1px solid #d198f5; font: clamp(10px, 1vw, 16px) var(--pixel-font);
+  z-index: 4; animation: emote-pop .25s steps(4);
+}
 .career-grid i { color: var(--accent); font-style: normal; display: inline-block; width: 24px; }
 .career-grid button[aria-pressed="true"] { color: #271626; background: var(--accent); box-shadow: inset 0 -4px #0003; }
 .career-grid button[aria-pressed="true"] i { color: inherit; }
@@ -109,6 +117,7 @@
   .career-columns { margin: 7px 0; gap: 8px; }
   .career-grid, .career-grid section { gap: 4px; }
   .career-grid i { width: 15px; }
+  .career-grid button small { font-size: 9px; letter-spacing: 0; }
   .career-grid h3, .role-sheet b { font-size: 13px; }
   .role-sheet { padding: 6px 9px; }
   .role-sheet p { font-size: 12px; margin-top: 5px; }
@@ -117,6 +126,11 @@
   .night-token { padding: 5px; }
   .night-skills article { margin-top: 5px; padding: 6px; }
   .night-skills p, .night-context { margin: 4px 0; }
+}
+@media (max-width: 720px) {
+  .career-grid i { display: none; }
+  .career-grid h3 { font-size: 11px; }
+  .night-token .role-status { max-width: 130px; }
 }
 @media (max-width: 559px) {
   .career-columns { grid-template-columns: 1fr; }

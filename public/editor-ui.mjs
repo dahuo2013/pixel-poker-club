@@ -1,4 +1,6 @@
-import { AVATAR_LIMITS, CHARACTERS, COLORS, sanitizeAvatar } from './model.mjs';
+import { AVATAR_LIMITS, CHARACTERS, COLORS, DEFAULT_AVATAR, sanitizeAvatar, sanitizeName } from './model.mjs';
+import { store } from './client-state.mjs';
+import { toast } from './dialogs.mjs';
 import { renderAvatar } from './pixel.mjs';
 import { $, avatarMarkup, escape, paintAvatars } from './ui.mjs';
 
@@ -54,11 +56,11 @@ function editorMarkup(state) {
   </dialog>`;
 }
 
-export function savedLooksMarkup(state) {
+function savedLooksMarkup(state) {
   return [0, 1, 2].map(index => `<div class="saved-look"><button data-action="load-look" data-index="${index}" aria-label="加载造型 ${index + 1}">${state.looks[index] ? avatarMarkup(sanitizeAvatar(state.looks[index]), '', { full: true }) : '<span class="empty-look">＋</span>'}<span>LOOK 0${index + 1}</span></button><button class="save-look-button" data-action="store-look" data-index="${index}">存入</button></div>`).join('');
 }
 
-export function refreshEditor(state) {
+function refreshEditor(state) {
   const scroll = $('#editor-options').scrollTop;
   $('#editor-options').innerHTML = editorOptions(state);
   $('#editor-options').scrollTop = scroll;
@@ -68,12 +70,65 @@ export function refreshEditor(state) {
   paintAvatars($('#editor-options'));
 }
 
-export function openEditor(state) {
+export function openEditor(state, onSave) {
   if ($('#modal-root').children.length) return;
   state.draft = { name: state.profile.name, avatar: { ...state.profile.avatar } };
   state.tab = 'role';
   $('#modal-root').innerHTML = editorMarkup(state);
   paintAvatars($('#modal-root'));
-  $('#wardrobe-dialog').showModal();
+  const dialog = $('#wardrobe-dialog');
+  dialog.addEventListener('input', event => {
+    if (event.target.id === 'player-name' && state.draft) {
+      state.draft.name = event.target.value;
+      $('#preview-name').textContent = sanitizeName(state.draft.name);
+    }
+  });
+  dialog.addEventListener('click', event => {
+    const target = event.target.closest('button');
+    if (target) editLook(state, target, onSave);
+  });
+  dialog.showModal();
   document.body.classList.add('modal-open');
+}
+
+function editLook(state, target, onSave) {
+  if (target.dataset.option && state.draft) {
+    state.draft.avatar[target.dataset.option] = Number(target.dataset.value);
+    if (target.dataset.option !== 'character') state.draft.avatar.character = 0;
+    refreshEditor(state);
+    return;
+  }
+  if (target.dataset.tab && state.draft) {
+    state.tab = target.dataset.tab;
+    $('#wardrobe-dialog').querySelectorAll('[data-tab]').forEach(button => {
+      button.classList.toggle('selected', button.dataset.tab === state.tab);
+      button.setAttribute('aria-selected', String(button.dataset.tab === state.tab));
+    });
+    refreshEditor(state);
+    $('#editor-options').scrollTop = 0;
+    return;
+  }
+  switch (target.dataset.action) {
+    case 'random-avatar':
+      for (const [key, count] of Object.entries(AVATAR_LIMITS)) state.draft.avatar[key] = Math.floor(Math.random() * count);
+      refreshEditor(state);
+      break;
+    case 'reset-avatar': state.draft.avatar = { ...DEFAULT_AVATAR }; refreshEditor(state); break;
+    case 'save-avatar':
+      onSave({ name: sanitizeName($('#player-name').value), avatar: sanitizeAvatar(state.draft.avatar) });
+      break;
+    case 'load-look': {
+      const look = state.looks[Number(target.dataset.index)];
+      if (look) { state.draft.avatar = sanitizeAvatar(look); refreshEditor(state); }
+      else toast('这个位置还是空的，先存入一个造型吧。');
+      break;
+    }
+    case 'store-look':
+      state.looks[Number(target.dataset.index)] = { ...state.draft.avatar };
+      store('ppc-looks', state.looks);
+      $('#saved-looks').innerHTML = savedLooksMarkup(state);
+      paintAvatars($('#saved-looks'));
+      toast('这套造型，替你收好了。');
+      break;
+  }
 }

@@ -2,6 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { samplePetPose } from '../public/pet-actors.mjs';
+import { CAFE_PETS, sampleCafePet } from '../public/room-backdrops.mjs';
+
+test('café pets doze off and wake one at a time, easing through drowsy before and after their action', () => {
+  const order = [];
+  for (const pet of CAFE_PETS) {
+    const poses = [];
+    for (let time = 0; time < pet.wake + pet.cycle; time += 1 / 15) {
+      const { pose, lift } = sampleCafePet(pet.id, time);
+      if (pose !== poses.at(-1)) poses.push(pose);
+      assert.ok(lift >= 0 && lift <= (pose === 'sleep' ? pet.breath : pose === 'drowsy' ? 1 : 0), `${pet.id} ${pose} lift ${lift}`);
+    }
+    assert.deepEqual(poses.slice(0, 4), ['sleep', 'drowsy', 'awake', 'action'], pet.id);
+    assert.deepEqual(poses.slice(-3), ['awake', 'drowsy', 'sleep'], pet.id);
+    assert.ok(poses.slice(3, -2).every(pose => pose === 'awake' || pose === 'action'), pet.id);
+    order.push([pet.wake, pet.id]);
+  }
+  assert.deepEqual(order.sort((a, b) => a[0] - b[0]).map(([, id]) => id),
+    ['yorkie', 'ginger', 'longhair', 'shiba', 'labradoodle']);
+  const breaths = new Set();
+  for (let time = 0; time < 5; time += 1 / 15) breaths.add(sampleCafePet('labradoodle', time).lift);
+  assert.deepEqual([...breaths].sort(), [0, 1, 2]);
+});
 
 test('the Shiba sleeps, rises, shakes through different frames, then lies back down', () => {
   const expected = [

@@ -1,90 +1,18 @@
+"""In-memory session registry. All room mutations run synchronously on one asyncio loop."""
+
 import asyncio
 import logging
-from collections.abc import Callable
-from dataclasses import dataclass, field
-from secrets import choice, randbelow, token_urlsafe
-from uuid import uuid4
+from secrets import choice
 
-from .bots import bot_profile, choose_bot_action, try_career, try_party_skill
+from . import turns
 from .career import CareerTable
-from .catalog import EVENTS, ROLES, GameError, now_ms, profile, text
-from .party import PartyTable
+from .catalog import CATALOG, EVENTS, GameError, now_ms, profile
+from .coach import CoachTable
+from .game_room import Room, Session
 from .table import PokerTable
 
-EMOTES = ("👏", "😮", "😎", "❤️", "🤔", "☕")
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class Session:
-    profile: dict
-    id: str = field(default_factory=lambda: str(uuid4()))
-    token: str = field(default_factory=lambda: token_urlsafe(24))
-    code: str | None = None
-    last_seen: int = field(default_factory=now_ms)
-    deliver: Callable | None = None
-
-    def send(self, message):
-        if self.deliver:
-            self.deliver(message)
-
-
-@dataclass
-class Room:
-    code: str
-    table: PokerTable
-    host: str
-    practice: bool
-    action_ms: int
-    messages: list[dict] = field(default_factory=list)
-    last_activity: int = field(default_factory=now_ms)
-    timer: asyncio.TimerHandle | None = None
-    timer_key: str | None = None
-    deadline: int | None = None
-    next_at: int | None = None
-
-    @property
-    def humans(self):
-        return [p for p in self.table.players if not p.is_bot and p.connected and not p.departed]
-
-    @property
-    def invite_error(self):
-        if isinstance(self.table, CareerTable) and (self.table.hand_no or self.table.question):
-            return "职业局已锁定座位，请下一场再加入。"
-        if len(self.table.players) >= 10:
-            return "这张牌桌已经坐满 10 人了。"
-        return None
-
-    def cancel_timer(self):
-        if self.timer:
-            self.timer.cancel()
-        self.timer = self.timer_key = self.deadline = self.next_at = None
-
-    def add_bots(self, count):
-        if count < 1 or len(self.table.players) + count > 10:
-            raise GameError("最多可以坐 10 人。")
-        for i in range(count):
-            self.table.add_player(f"bot-{uuid4()}", **bot_profile(self.table.players, i), is_bot=True)
-
-    def start_next(self):
-        table = self.table
-        if table.question or table.complete or table.active:
-            raise GameError("本手尚未结束或本场已结算。")
-        for p in table.players:
-            if p.is_bot and not p.chips:
-                table.rebuy(p.id)
-        table.start_hand()
-
-    def send_state(self, session):
-        if session.deliver:
-            session.send({
-                "type": "state", "playerId": session.id,
-                "room": {"code": self.code, "hostId": self.host, "practice": self.practice,
-                         "messages": self.messages, "actionMs": self.action_ms, "inviteError": self.invite_error},
-                "table": self.table.view_for(session.id), "actionDeadline": self.deadline,
-                "nextHandAt": self.next_at, "serverTime": now_ms(),
-            })
 
 
 class Rooms:
@@ -110,9 +38,9 @@ class Rooms:
             session.code = None
             room = None
         else:
-            player.connected = True
+            room.attach(session)
         session.send({"type": "welcome", "token": session.token, "playerId": session.id,
-                      "partyEnabled": True, "careerEnabled": True, "profile": session.profile,
+                      "coachEnabled": True, "careerEnabled": True, "profile": session.profile,
                       "roomCode": session.code})
         if room:
             self.broadcast(room)
@@ -122,18 +50,20 @@ class Rooms:
         session.deliver = None
         session.last_seen = now_ms()
         room = self.rooms.get(session.code)
-        if room and (p := room.table.player(session.id)):
-            p.connected = False
+        if room:
+            room.detach(session)
             self.broadcast(room)
 
     def expire(self):
         now = now_ms()
         for code, room in list(self.rooms.items()):
-            if not room.humans and now - room.last_activity > self.room_expiry_ms:
+            if not room.clients and now - room.last_activity > self.room_expiry_ms:
                 room.cancel_timer()
                 del self.rooms[code]
         for token, session in list(self.sessions.items()):
             if not session.deliver and now - session.last_seen > 86_400_000:
+                if session.code:
+                    self.leave(session)
                 del self.sessions[token]
 
     def close(self):
@@ -141,37 +71,22 @@ class Rooms:
             room.cancel_timer()
 
     def broadcast(self, room):
+        """Resolve automatic choices and set the deadline before projecting each seat's view."""
         room.last_activity = now_ms()
-        humans = room.humans
-        if humans and not any(p.id == room.host for p in humans):
-            room.host = humans[0].id
+        if isinstance(room.table, CareerTable):
+            room.table.answer_bots()
+        if room.clients and room.host not in room.clients:
+            room.host = next(p.id for p in room.table.players if p.id in room.clients)
         self.schedule(room)
-        for session in self.sessions.values():
-            if session.code == room.code:
-                room.send_state(session)
+        for session in room.clients.values():
+            room.send_state(session)
 
     def schedule(self, room):
-        table = room.table
-        if isinstance(table, CareerTable):
-            table.answer_bots()
-        if table.complete:
+        event = turns.next_timer(room, self.bot_delay_ms, self.auto_next_ms)
+        if event is None:
             room.cancel_timer()
             return
-        if table.question:
-            key = f"choice:{table.question.key}"
-            delay = table.question.seconds * 1000
-        elif table.active and table.to_act:
-            key = table.turn_id
-            delay = room.action_ms
-            if table.player(table.to_act).is_bot:
-                delay = self.bot_delay_ms + randbelow(max(1, self.bot_delay_ms // 2))
-        elif (table.phase == "showdown" and room.humans
-              and sum(p.eligible or (p.is_bot and not p.departed) for p in table.players) >= 2):
-            key = "next"
-            delay = self.auto_next_ms
-        else:
-            room.cancel_timer()
-            return
+        key, delay = event
         # Chat, reconnects and skills that do not end a turn must not reset its clock.
         if key == room.timer_key:
             return
@@ -187,66 +102,65 @@ class Rooms:
         if room.timer_key != key:
             return
         room.cancel_timer()
-        table = room.table
         try:
-            if key == "next":
-                room.start_next()
-            elif table.question:
-                table.resolve_question()
-            elif table.turn_id == key:
-                player = table.player(table.to_act)
-                if player.is_bot:
-                    if isinstance(table, CareerTable):
-                        try_career(table, player)
-                    elif isinstance(table, PartyTable):
-                        try_party_skill(table, player)
-                    if table.turn_id == key:
-                        table.act(player.id, *choose_bot_action(table))
-                else:
-                    table.record(f"{player.name} 行动超时", "timeout")
-                    table.act(player.id, "check" if table.legal_actions(player.id)["canCheck"] else "fold")
+            turns.advance(room, key)
             self.broadcast(room)
         except Exception:
             logger.exception("Turn processing failed in room %s", room.code)
             room.cancel_timer()
-            for session in self.sessions.values():
-                if session.code == room.code:
-                    session.send({"type": "error", "message": "牌局处理遇到问题，请重新创建房间。"})
+            for session in room.clients.values():
+                session.send({"type": "error", "message": "牌局处理遇到问题，请重新创建房间。"})
 
     def leave(self, session):
         room = self.rooms.get(session.code)
         session.code = None
-        if room:
+        if not room or not room.table.player(session.id):
+            return
+        room.detach(session)
+        if isinstance(room.table, CoachTable):
+            room.cancel_timer()
+            del self.rooms[room.code]
+        else:
             room.table.leave(session.id)
             self.broadcast(room)
 
     def create(self, session, message):
         if len(self.rooms) >= 100:
             raise GameError("当前房间较多，请稍后再试。")
-        if session.code:
-            self.leave(session)
         while True:
             code = "".join(choice(ALPHABET) for _ in range(6))
             if code not in self.rooms:
                 break
         practice = bool(message.get("practice"))
-        mode = message.get("mode")
+        mode = message.get("mode", "classic")
+        level = None
         if mode == "career":
             preview = message.get("preview")
             if not practice or not isinstance(preview, str) or (preview != "power" and preview not in EVENTS):
                 preview = None
             table = CareerTable(preview)
-        elif mode == "party":
-            table = PartyTable()
-        else:
+        elif mode == "gto":
+            practice = True
+            if message.get("lesson", "full") != "full":
+                raise GameError("教学已改为六人桌，请刷新后重新入座。")
+            table = CoachTable(session.id, message.get("position", "UTG"))
+        elif mode == "classic":
+            level = message.get("botLevel", "medium")
+            if not isinstance(level, str) or level not in CATALOG["BOT_LEVELS"]:
+                raise GameError("请选择简单、中等或困难的机器人难度。")
             table = PokerTable()
-        room = Room(code, table, session.id, practice, self.action_ms * (2 if mode in ("career", "party") else 1))
+        else:
+            raise GameError("该模式已下线，请刷新页面后重新选择。")
+        room = Room(code, table, session.id, practice, self.action_ms * (2 if mode == "career" else 1), bot_level=level)
         table.add_player(session.id, **session.profile, role=message.get("role"))
-        self.rooms[code] = room
-        session.code = code
         if practice:
-            room.add_bots(4)
+            room.add_bots(table.seats - 1 if isinstance(table, CoachTable) else 4)
             table.start_hand()
+        # Validate and prepare the destination before giving up the current seat.
+        if session.code:
+            self.leave(session)
+        self.rooms[code] = room
+        room.attach(session)
         self.broadcast(room)
 
     def join(self, session, code):
@@ -267,17 +181,16 @@ class Rooms:
         if existing:
             table.players.remove(existing)
         table.add_player(session.id, **session.profile)
-        session.code = room.code
+        room.attach(session)
         self.broadcast(room)
 
     def handle(self, session, message):
         session.last_seen = now_ms()
         kind = message["type"]
         room = self.rooms.get(session.code)
-        p = room.table.player(session.id) if room else None
         if kind == "profile":
             session.profile = profile(message)
-            if p:
+            if room and (p := room.table.player(session.id)):
                 p.name, p.avatar = session.profile["name"], session.profile["avatar"]
                 self.broadcast(room)
             session.send({"type": "profile", "profile": session.profile})
@@ -292,54 +205,5 @@ class Rooms:
             return
         if not room:
             raise GameError("请先创建或加入一个房间。")
-        if not p or p.departed:
-            raise GameError("你已经不在这个房间里了。")
-        table = room.table
-        if kind in ("start", "addBots") and room.host != session.id:
-            raise GameError("只有房主可以执行这个操作。")
-        if kind == "start":
-            room.start_next()
-        elif kind == "addBots":
-            room.add_bots(10 - len(table.players) if message.get("count") == "fill" else 1)
-        elif kind == "career":
-            role = message.get("role")
-            if (not isinstance(table, CareerTable) or table.hand_no or table.question
-                    or not isinstance(role, str) or role not in ROLES):
-                raise GameError("当前不能更换职业。")
-            p.role = role
-        elif kind == "choice":
-            if not isinstance(table, CareerTable):
-                raise GameError("不是职业局。")
-            table.answer(p.id, message.get("key"), message.get("index"))
-        elif kind == "skill":
-            if not isinstance(table, (PartyTable, CareerTable)):
-                raise GameError("普通桌不能使用技能。")
-            if message.get("turnId") != table.turn_id:
-                raise GameError("牌局已更新，请重新选择技能。")
-            table.use_skill(p.id, message)
-        elif kind == "action":
-            if message.get("turnId") != table.turn_id:
-                raise GameError("牌局已更新，请按当前提示操作。")
-            table.act(p.id, message.get("action"), message.get("amount"))
-        elif kind == "rebuy":
-            table.rebuy(p.id)
-        elif kind == "emote":
-            if message.get("emoji") not in EMOTES:
-                raise GameError("暂不支持这个表情。")
-            if now_ms() - p.last_emote < 1500:
-                raise GameError("让表情飞一会儿。")
-            p.last_emote = now_ms()
-            p.reaction = {"emoji": message["emoji"], "until": p.last_emote + 4000}
-        elif kind == "chat":
-            if now_ms() - p.last_chat < 700:
-                raise GameError("慢一点说，大家都看得到。")
-            content = text(message.get("text"), 100)
-            if not content:
-                return
-            p.last_chat = now_ms()
-            room.messages = room.messages[-29:] + [{
-                "id": str(uuid4()), "playerId": p.id, "name": p.name, "text": content, "at": p.last_chat,
-            }]
-        else:
-            raise GameError("无法识别这个请求。")
-        self.broadcast(room)
+        if room.apply_command(session.id, message):
+            self.broadcast(room)
