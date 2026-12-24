@@ -43,7 +43,8 @@ export function saveSeatToken(token) {
 function roomState() {
   return {
     room: null, table: null, inspect: null, winningHands: [], focusHand: -1,
-    actionDeadline: null, nextHandAt: null, clockOffset: 0, raiseTo: 0, pendingAction: false,
+    actionDeadline: null, nextHandAt: null, clockOffset: 0, pendingAction: false,
+    raiseTo: 0, raiseOpen: false, raiseDraft: null,
     chatDraft: '', socialTab: 'chat', socialOpen: false,
     coachHint: false, reviewOpen: false, reviewIndex: 0, decisionIndex: 0,
     roster: false, careerOpen: false, viewFinalHand: false, careerDemo: 'idle',
@@ -69,7 +70,7 @@ export function createState() {
     draft: null, tab: 'face',
     sound: readStored('ppc-sound', false), stopped: false,
     joinOpen: false, sceneOnly: false, coachEnabled: false, careerEnabled: false,
-    careerPick: 'mirror', preview: '',
+    careerPick: 'mirror', careerArt: 'idle', preview: '',
   };
 }
 
@@ -91,7 +92,8 @@ export function applyTableState(state, message, now) {
   if (changedRoom) resetRoom(state);
   const oldTurn = state.table?.turnId;
   const oldPhase = state.table?.phase;
-  if (state.table?.handNo !== message.table.handNo) {
+  const newHand = state.table?.handNo !== message.table.handNo;
+  if (newHand) {
     state.inspect = null;
     state.reviewOpen = false;
     state.focusHand = -1;
@@ -112,9 +114,15 @@ export function applyTableState(state, message, now) {
       }
     }
   }
-  if (oldTurn !== message.table.turnId) {
+  const sameTurn = !newHand && oldTurn === message.table.turnId;
+  const { legal } = message.table;
+  if (!sameTurn) {
     state.careerOpen = false;
     state.coachHint = false;
+  }
+  if (!sameTurn || !legal?.canRaise) {
+    state.raiseOpen = false;
+    state.raiseDraft = null;
   }
   if (message.table.coach && message.table.result && oldPhase !== 'showdown') {
     state.reviewOpen = true;
@@ -131,12 +139,11 @@ export function applyTableState(state, message, now) {
   state.nextHandAt = message.nextHandAt;
   state.clockOffset = message.serverTime - now;
   state.pendingAction = false;
-  const { legal } = state.table;
   state.raiseTo = legal?.canRaise
-    ? clampRaise(legal, oldTurn === state.table.turnId && state.raiseTo ? state.raiseTo : legal.minRaiseTo)
+    ? clampRaise(legal, sameTurn ? state.raiseTo : legal.minRaiseTo)
     : legal?.minRaiseTo || 0;
   if (oldPhase && oldPhase !== state.table.phase) return state.table.phase === 'showdown' ? 'win' : 'tick';
-  if (oldTurn !== state.table.turnId && state.table.toAct === state.playerId) return 'tick';
+  if (!sameTurn && state.table.toAct === state.playerId) return 'tick';
 }
 
 export function handOutcome(table, player) {

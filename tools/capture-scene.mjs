@@ -1,19 +1,14 @@
-import { chromium } from '@playwright/test';
-import { existsSync } from 'node:fs';
 import { mkdir, writeFile, appendFile, open, stat } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { launchBrowser } from './browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'art-previews', 'v08-bright-calm-lights');
 const videoPath = path.join(output, 'scene-animation.webm');
-const executablePath = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-].find(candidate => existsSync(candidate));
 await mkdir(output, { recursive: true });
 
-const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];

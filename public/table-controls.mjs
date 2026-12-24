@@ -3,6 +3,10 @@ import { toast } from './dialogs.mjs';
 import { actionPayload, clampRaise, raisePreset } from './client-state.mjs';
 import { inspectMarkup, paintRoomDetails, raiseLabel } from './room-ui.mjs';
 
+export function scrollSocial() {
+  for (const list of document.querySelectorAll('#chat-messages, #history-list')) list.scrollTop = list.scrollHeight;
+}
+
 // Bind once to the persistent root, not once per incoming snapshot.
 export function bindTableControls(state, { send, render, rotatePhone }) {
   const root = $('#app');
@@ -16,13 +20,15 @@ export function bindTableControls(state, { send, render, rotatePhone }) {
     }
   }
 
-  function updateRaise(value) {
+  function updateRaise(value, editing = false) {
     const legal = state.table?.legal;
     if (!legal?.canRaise) return;
     const number = Number(value);
     if (!Number.isFinite(number)) return;
+    // Preserve partial input (e.g. the 2 in 275), but only submit a legal total.
+    state.raiseDraft = editing ? value : null;
     state.raiseTo = clampRaise(legal, number);
-    $('#raise-number').value = state.raiseTo;
+    if (!editing) $('#raise-number').value = state.raiseTo;
     $('#raise-range').value = state.raiseTo;
     $('[data-action="poker-raise"]').innerHTML = raiseLabel(state);
   }
@@ -46,13 +52,11 @@ export function bindTableControls(state, { send, render, rotatePhone }) {
       state.socialTab = target.dataset.socialTab;
       $('.room-social')?.setAttribute('data-tab', state.socialTab);
       document.querySelectorAll('[data-social-tab]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.socialTab === state.socialTab)));
-      for (const list of [$('#chat-messages'), $('#history-list')]) if (list) list.scrollTop = list.scrollHeight;
+      scrollSocial();
       return;
     }
     if (target.dataset.emote) { send('emote', { emoji: target.dataset.emote }); return; }
     if (target.dataset.preset) {
-      const legal = state.table?.legal;
-      if (!legal) return;
       updateRaise(raisePreset(state.table, target.dataset.preset));
       return;
     }
@@ -65,7 +69,8 @@ export function bindTableControls(state, { send, render, rotatePhone }) {
         break;
       case 'start': send('start'); break;
       case 'adjust-raise':
-        target.setAttribute('aria-expanded', String(target.getAttribute('aria-expanded') !== 'true'));
+        state.raiseOpen = !state.raiseOpen;
+        target.setAttribute('aria-expanded', state.raiseOpen);
         break;
       case 'add-bot': send('addBots'); break;
       case 'fill-bots': send('addBots', { count: 'fill' }); break;
@@ -75,7 +80,7 @@ export function bindTableControls(state, { send, render, rotatePhone }) {
         $('.room-social')?.classList.toggle('open', state.socialOpen);
         target.setAttribute('aria-expanded', String(state.socialOpen));
         target.textContent = state.socialOpen ? '收起 ▴' : '聊天 · 动态 ▾';
-        for (const list of [$('#chat-messages'), $('#history-list')]) if (list) list.scrollTop = list.scrollHeight;
+        scrollSocial();
         break;
       case 'fullscreen':
         if (document.fullscreenElement) document.exitFullscreen?.();
@@ -96,6 +101,7 @@ export function bindTableControls(state, { send, render, rotatePhone }) {
   root.addEventListener('input', event => {
     if (event.target.id === 'chat-input') state.chatDraft = event.target.value;
     if (event.target.id === 'raise-range') updateRaise(event.target.value);
+    if (event.target.id === 'raise-number') updateRaise(event.target.value, true);
   });
   root.addEventListener('change', event => {
     if (event.target.id === 'raise-number') updateRaise(event.target.value);

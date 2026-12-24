@@ -6,15 +6,15 @@ import { closeModal, copyInvite, leavePrompt, openSimpleModal, showHelp, toast }
 import { renderHome } from './home-ui.mjs';
 import { openEditor } from './editor-ui.mjs';
 import { renderRoom, paintRoomDetails, backdropPicker } from './room-ui.mjs';
-import { bindTableControls, tick } from './table-controls.mjs';
+import { bindTableControls, scrollSocial, tick } from './table-controls.mjs';
 import { loadCharacterAtlas } from './characters.mjs';
 import { roster } from './career-ui.mjs';
 import { loadCareerArt } from './career-art.mjs';
-import { bindCareerScene } from './career-scene.mjs';
+import { bindActorScene } from './career-scene.mjs';
 import { lessonPicker } from './coach-ui.mjs';
 import { renderAvatar } from './pixel.mjs';
 import { UnifiedScene } from './unified-scene.mjs';
-import { RoomScene, placeForearms, shadeSeatedFigure } from './room-scene.mjs';
+import { RoomScene, placeForearms } from './room-scene.mjs';
 
 const state = createState();
 let audio;
@@ -155,7 +155,24 @@ function updateSceneControls() {
 const rotatePhone = matchMedia('(orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 760px)');
 let pendingPractice = false;
 let roomScene = null;
-let careerArt;
+
+async function prepareCareerArt() {
+  state.careerArt = 'loading';
+  try {
+    await loadCareerArt();
+    state.careerArt = 'ready';
+  } catch (error) {
+    state.careerArt = 'error';
+    console.error('Career art could not load:', error);
+  }
+  if (state.roster || state.table?.career) render();
+}
+
+function retryCareerArt() {
+  if (state.careerArt !== 'error') return;
+  state.careerArt = 'idle';
+  if (state.roster || state.table?.career) render();
+}
 
 function mountRoomScene() {
   const stage = $('.room-stage');
@@ -174,15 +191,11 @@ function rotationNotice() {
 
 function render() {
   cafe.overlay = null;
-  if (state.roster || state.table?.career) {
-    // The gallery and career tables can render with the normal cast while the new art decodes.
-    careerArt ??= loadCareerArt().then(() => {
-      if (state.roster || state.table?.career) render();
-    }, error => console.error('Career art could not load:', error));
-  }
+  if ((state.roster || state.table?.career) && state.careerArt === 'idle') prepareCareerArt();
   const active = document.activeElement;
   const focusId = active?.id;
-  const selection = active instanceof HTMLInputElement && active.type === 'text' ? active.selectionStart : null;
+  const selection = active instanceof HTMLInputElement && active.type === 'text'
+    ? [active.selectionStart, active.selectionEnd] : null;
   document.body.classList.toggle('in-room', Boolean(state.room));
   document.body.classList.toggle('at-home', !state.room);
   const rotate = rotatePhone.matches && Boolean(state.room || pendingPractice);
@@ -196,19 +209,17 @@ function render() {
   mountRoomScene();
   paintAvatars($('#app'));
   paintRoomDetails($('#app'));
-  // Posed characters are painted already lit by the lamp; only custom avatars get the extra shading pass.
-  document.querySelectorAll('.room-figure.is-custom').forEach(figure => shadeSeatedFigure(figure.firstElementChild, figure.dataset.side, 3));
   placeForearms($('#app'));
-  if (state.roster || state.table?.career) {
-    cafe.overlay = bindCareerScene($('#app'), state, cafe.elapsed);
+  if (state.roster || state.table) {
+    cafe.overlay = bindActorScene($('#app'), state, cafe.elapsed);
     cafe.overlay?.(cafe.elapsed, cafe.paused);
   }
   if (!state.room || state.roster) updateSceneControls();
-  for (const list of [$('#chat-messages'), $('#history-list')]) if (list) list.scrollTop = list.scrollHeight;
+  if (state.socialOpen) scrollSocial();
   if (focusId && document.getElementById(focusId)) {
     const element = document.getElementById(focusId);
     element.focus({ preventScroll: true });
-    if (selection !== null) element.setSelectionRange(selection, selection);
+    if (selection) element.setSelectionRange(...selection);
   }
   tick(state);
 }
@@ -226,10 +237,13 @@ document.addEventListener('click', event => {
   if (!target || target.disabled) return;
   if (target.dataset.backdropChoice) {
     const id = target.dataset.backdropChoice;
+    const preview = target.querySelector('img');
     closeModal(state);
-    roomScene.setBackdrop(id).then(applied => {
-      if (applied) store('ppc-room-backdrop', roomScene.selected.id);
-      else if (id === roomScene.requested.id) toast('场景加载失败，请稍后重试。');
+    roomScene.setBackdrop(id, preview).then(applied => {
+      if (applied) {
+        store('ppc-room-backdrop', roomScene.selected.id);
+        if (!roomScene.paint) toast('已显示静态场景，重新选择可重试动效。');
+      } else if (applied === false) toast('场景加载失败，请稍后重试。');
     });
     return;
   }
@@ -279,6 +293,7 @@ document.addEventListener('click', event => {
     case 'coach-step': state.decisionIndex = Number(target.dataset.index); render(); break;
     case 'toggle-ranking': state.viewFinalHand = !state.viewFinalHand; render(); break;
     case 'career-select': state.careerDemo = 'idle'; state.roster = true; render(); break;
+    case 'retry-career-art': retryCareerArt(); break;
     case 'career-close': state.roster = false; render(); break;
     case 'career-confirm':
       state.roster = false; send('career', { role: state.careerPick }); break;
@@ -362,6 +377,7 @@ window.addEventListener('hashchange', () => {
   openCareerPreview();
   if (state.roster) render();
 });
+window.addEventListener('online', retryCareerArt);
 window.addEventListener('pagehide', () => { cafe.setActive(false); roomScene?.setActive(false); });
 window.addEventListener('pageshow', () => { cafe.setActive(!state.room); roomScene?.setActive(Boolean(state.room)); });
 rotatePhone.addEventListener('change', () => {

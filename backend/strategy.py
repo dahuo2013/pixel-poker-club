@@ -1,9 +1,9 @@
 """Shared starting ranges and showdown estimates using only visible cards."""
 
-from collections import Counter
 from itertools import combinations
 from random import Random
 
+from .poker import hand_score as _simulation_score
 
 RANKS = "23456789TJQKA"
 
@@ -25,41 +25,24 @@ def hand_code(cards):
     return RANKS[high] + RANKS[low] + suffix
 
 
-def _straight(ranks):
-    if 14 in ranks:
-        ranks = [*ranks, 1]
-    for i in range(len(ranks) - 4):
-        if ranks[i] - ranks[i + 4] == 4:
-            return ranks[i]
-
-
-def _simulation_score(cards):
-    """Rank five to seven cards directly without enumerating five-card subsets."""
-    counts = Counter(c % 13 + 2 for c in cards)
-    ranks = sorted(counts, reverse=True)
-    suits = [c // 13 for c in cards]
-    for suit in range(4):
-        if suits.count(suit) >= 5:
-            flush = sorted((c % 13 + 2 for c in cards if c // 13 == suit), reverse=True)
-            high = _straight(flush)
-            # With seven cards a flush cannot coexist with quads or a full house.
-            return (8, high) if high else (5, *flush[:5])
-    groups = sorted(ranks, key=counts.get, reverse=True)
-    first = groups[0]
-    if counts[first] == 4:
-        return 7, first, max(r for r in ranks if r != first)
-    if counts[first] == 3 and counts[groups[1]] >= 2:
-        return 6, first, groups[1]
-    high = _straight(ranks)
-    if high:
-        return 4, high
-    if counts[first] == 3:
-        return 3, *groups[:3]
-    if counts[groups[1]] == 2:
-        return 2, first, groups[1], max(groups[2:])
-    if counts[first] == 2:
-        return 1, *groups[:4]
-    return 0, *ranks[:5]
+def betting_line(history, street, positions):
+    """Public facts shared by coaching and bots. Only calls after the last raise count."""
+    line = []
+    raises = callers = 0
+    raiser = preflop_raiser = None
+    for phase, pid, action, amount in history:
+        if phase == "preflop" and action == "raise":
+            preflop_raiser = positions[pid]
+        if phase != street:
+            continue
+        line.append((positions[pid], action, amount))
+        if action == "raise":
+            raises += 1
+            raiser = positions[pid]
+            callers = 0
+        elif action == "call":
+            callers += 1
+    return {"line": line, "raises": raises, "raiser": raiser, "callers": callers, "preflopRaiser": preflop_raiser}
 
 
 def _equity(hole, board, opponents, draws):

@@ -10,7 +10,15 @@ export const BACKDROPS = [
   { id: 'chengdu', name: '成都麻将馆', detail: '竹影茶香 · 牌友对坐' },
 ];
 
-export async function loadBackdrop(id) {
-  if (id === 'seattle-rain' || id === 'seattle-sun') return seattleBackdrop(id);
-  return venueBackdrop(id);
+export const backdropPreview = id => `/assets/room/${id}-thumb.png?v=23`;
+
+// Reuse the four painters and their small canvas buffers. Never cache a failed request.
+const painters = new Map();
+export function loadBackdrop(id) {
+  if (!painters.has(id)) {
+    const pending = id.startsWith('seattle-') ? seattleBackdrop(id) : venueBackdrop(id);
+    painters.set(id, pending);
+    pending.catch(() => painters.delete(id));
+  }
+  return painters.get(id);
 }

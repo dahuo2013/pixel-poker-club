@@ -1,17 +1,12 @@
-import { chromium } from '@playwright/test';
-import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { launchBrowser } from './browser.mjs';
 
 // Captures the first-person poker room at desktop, laptop and phone sizes with a full table.
 // Usage: node tools/capture-room.mjs [url] [output-folder-name]
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'art-previews', process.argv[3] || 'v17-low-table');
-const executablePath = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-].find(candidate => existsSync(candidate));
 await mkdir(output, { recursive: true });
 
 const views = [
@@ -19,7 +14,7 @@ const views = [
   { name: 'room-laptop', width: 1280, height: 720 },
   { name: 'room-phone', width: 844, height: 390, mobile: true },
 ];
-const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+const browser = await launchBrowser();
 const errors = [];
 
 // Playwright's own video capture needs a separate ffmpeg download, so frames come from Chrome's

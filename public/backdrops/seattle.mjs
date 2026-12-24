@@ -1,4 +1,5 @@
 import { CityLightLayer, extractLightBlobs } from '../city-lights.mjs';
+import { createBuffer, readPixels } from '../game-image.mjs';
 import { drawCafePets } from './cafe-pets.mjs';
 import { dot, glow, texture } from './paint.mjs';
 
@@ -37,14 +38,7 @@ function lampDust(ctx, time) {
 }
 
 function cityLights(base, isOpen) {
-  const buffer = document.createElement('canvas');
-  buffer.width = base.width;
-  buffer.height = base.height;
-  const ctx = buffer.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(base, 0, 0);
-  const pixels = ctx.getImageData(0, 0, base.width, base.height).data;
-  buffer.width = buffer.height = 0;
-  const blobs = extractLightBlobs(pixels, base.width, GLASS, isOpen, WATERLINE);
+  const blobs = extractLightBlobs(readPixels(base), base.width, GLASS, isOpen, WATERLINE);
   return new CityLightLayer({ blobs: blobs.filter(b => b.p.length <= 24), base, isOpen,
     sceneWidth: base.width, sceneHeight: base.height });
 }
@@ -139,21 +133,13 @@ function sail(ctx, ferry, night, time) {
 export async function seattleBackdrop(id) {
   const night = id === 'seattle-rain';
   const [base, glass, pets, ferry] = await Promise.all([
-    texture(id), texture('seattle-glass'), texture(`${id}-pets`), texture('seattle-ferry'),
+    texture(id), texture('seattle-glass'), texture(`${id}-pets`, 352, 198), texture('seattle-ferry', FERRY.width, FERRY.height * 2),
   ]);
-  const reader = document.createElement('canvas');
-  reader.width = glass.width;
-  reader.height = glass.height;
-  const readerContext = reader.getContext('2d', { willReadFrequently: true });
-  readerContext.drawImage(glass, 0, 0);
-  const open = readerContext.getImageData(0, 0, glass.width, glass.height).data;
-  reader.width = reader.height = 0;
+  const open = readPixels(glass);
   const isOpen = (x, y) => x >= 0 && y >= 0 && x < glass.width && y < glass.height
     && open[(y * glass.width + x) * 4 + 3] > 127;
   const lights = night ? cityLights(base, isOpen) : null;
-  const view = document.createElement('canvas');
-  view.width = base.width;
-  view.height = base.height;
+  const view = createBuffer(base.width, base.height);
   const bay = view.getContext('2d');
   const cache = new Map();
   return (ctx, seconds) => {

@@ -175,7 +175,7 @@ class CoachTests(unittest.TestCase):
             [2, 15, 28, 41, 5, 18, 12],   # quads with a higher singleton kicker
             [3, 16, 4, 17, 5, 18, 12],    # three pairs
         ]
-        for cards in hands + [rng.sample(range(52), 7) for _ in range(150)]:
+        for cards in hands + [rng.sample(range(52), size) for size in (6, 7, 8) for _ in range(100)]:
             self.assertEqual(_simulation_score(cards), evaluate_hand(cards).score, cards)
 
     def test_bot_uses_position_and_avoids_a_walk_for_student(self):

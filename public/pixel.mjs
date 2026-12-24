@@ -1,5 +1,6 @@
 import { COLORS, sanitizeAvatar } from './model.mjs';
-import { drawCharacter, drawCharacterPose, hasCharacterAtlas } from './characters.mjs';
+import { drawCharacter } from './characters.mjs';
+import { CELL, paintActor } from './actor-art.mjs';
 
 function tint(hex, amount) {
   const number = parseInt(hex.slice(1), 16);
@@ -150,13 +151,16 @@ export function paintAvatar(ctx, value, x = 0, y = 0, scale = 1) {
 }
 
 export function renderAvatar(canvas, avatar, { full = false, face = false } = {}) {
+  const character = avatar?.character | 0;
+  canvas.classList.toggle('is-character', character > 0);
+  if (full) {
+    canvas.width = character ? CELL.width : 144;
+    canvas.height = character ? CELL.height : 228;
+  }
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
-  const character = avatar?.character | 0;
-  if (character > 0 && hasCharacterAtlas() && canvas.dataset?.pose
-    && drawCharacterPose(ctx, character, canvas.dataset.pose, canvas.dataset.mirror === '1', canvas.width, canvas.height)) return;
-  if (character > 0 && hasCharacterAtlas()
+  if (character > 0
     && drawCharacter(ctx, character, face ? 'face' : full || canvas.hasAttribute?.('data-seated') ? 'full' : 'portrait', canvas.width, canvas.height)) return;
   ctx.imageSmoothingEnabled = false;
   if (face) {
@@ -167,4 +171,12 @@ export function renderAvatar(canvas, avatar, { full = false, face = false } = {}
     const scale = Math.min(canvas.width / 48, canvas.height / logicalHeight);
     paintAvatar(ctx, avatar, (canvas.width - 48 * scale) / 2, full ? 2 * scale : 0, scale);
   }
+}
+
+export function paintCustomFrame(canvas, avatar, pose, t, arms) {
+  const face = pose === 'win' ? { eyes: 2, mouth: 1 } : { eyes: 4, mouth: 2 };
+  paintActor(canvas, pose, t, arms, (ctx, x, y, height) => {
+    const scale = height / 62;
+    paintAvatar(ctx, { ...avatar, ...face }, x - 24 * scale, y - height, scale);
+  }, { guest: 'custom', color: COLORS.outfit[avatar.outfitColor] });
 }

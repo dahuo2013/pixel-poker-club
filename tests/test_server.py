@@ -19,10 +19,28 @@ async def receive(ws, kind="state", predicate=lambda m: True):
                 raise AssertionError(data["message"])
 
 
-class RoomLifecycleTests(unittest.TestCase):
+class RoomLifecycleTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.game = Rooms()
+        self.addCleanup(self.game.close)
+
+    def test_last_explicit_leave_releases_room_but_disconnect_keeps_the_seat(self):
+        game = self.game
+        host = game.connect({"name": "Host"}, lambda data: None)
+        other = game.connect({"name": "Guest"}, lambda data: None)
+        game.create(host, {})
+        code = host.code
+        game.join(other, code)
+        game.disconnect(other)
+        game.leave(host)
+        self.assertIn(code, game.rooms)
+        game.connect({"token": other.token}, lambda data: None)
+        self.assertEqual(other.code, code)
+        game.leave(other)
+        self.assertNotIn(code, game.rooms)
+
     def test_expired_offline_seat_is_released_in_an_occupied_room(self):
-        game = Rooms()
-        self.addCleanup(game.close)
+        game = self.game
         updates = []
         host = game.connect({"name": "Host"}, updates.append)
         other = game.connect({"name": "Guest"}, lambda data: None)
@@ -35,6 +53,17 @@ class RoomLifecycleTests(unittest.TestCase):
         game.expire()
         self.assertEqual([p["id"] for p in updates[-1]["table"]["players"]], [host.id])
         self.assertNotIn(other.token, game.sessions)
+
+    async def test_leaving_practice_cancels_the_timer_and_releases_the_room(self):
+        game = self.game
+        host = game.connect({}, lambda data: None)
+        for config in ({"mode": "classic"}, {"mode": "career", "preview": "feast"}):
+            game.create(host, {"practice": True, **config})
+            room = game.rooms[host.code]
+            timer = room.timer
+            game.leave(host)
+            self.assertNotIn(room.code, game.rooms)
+            self.assertTrue(timer.cancelled())
 
 
 class ServerTests(unittest.IsolatedAsyncioTestCase):

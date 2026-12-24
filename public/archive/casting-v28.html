@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#151321">
+    <title>职业皮肤试选 · 像素牌友会</title>
+    <link rel="icon" type="image/svg+xml" href="../icon.svg">
+    <link rel="stylesheet" href="casting-v28.css">
+    <script defer src="casting-v28.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>♠ PIXEL POKER CLUB</small>
+        <h1>职业皮肤试选 <span>8 个职业 · 64 款新造型</span></h1>
+      </div>
+      <div class="links">
+        <a href="../assets/characters/casting/lineup.png?v=28" target="_blank" rel="noopener">64 款总览 ↗</a>
+        <a href="casting-v26.html#L8-N2"><span>炼金师 · 逆命师</span>存档 ↗</a>
+      </div>
+    </header>
+    <p id="status" role="status">正在布置牌桌…</p>
+    <main hidden>
+      <nav id="roles" aria-label="选择职业"></nav>
+      <section id="options" aria-label="试选皮肤"></section>
+      <aside>
+        <button id="spotlight" class="preview" aria-haspopup="dialog" aria-label="放大造型">
+          <span class="caption"><small id="identity"></small><strong id="name"></strong></span>
+          <canvas id="portrait" width="380" height="320"></canvas>
+        </button>
+        <div class="table">
+          <h2>同桌预览 <small>只试穿，不改变游戏</small></h2>
+          <button id="table-zoom" class="preview" aria-label="放大同桌预览" aria-haspopup="dialog">
+            <canvas id="felt" width="1280" height="394"></canvas>
+          </button>
+        </div>
+      </aside>
+      <footer>
+        <output id="picks" aria-label="当前搭配"></output>
+        <div>
+          <button id="reset">还原全部</button>
+          <button id="match">试穿同系列</button>
+          <button id="copy">复制搭配</button>
+        </div>
+      </footer>
+    </main>
+    <dialog aria-label="大图预览">
+      <button aria-label="关闭大图">×</button>
+      <canvas></canvas>
+    </dialog>
+    <script id="casting-skins" type="application/json">
+{
+  "cell": { "width": 380, "height": 320 },
+  "roles": [
+    { "id": "mirror", "name": "幻术师", "prefix": "M", "current": "镜狐" },
+    { "id": "dealer", "name": "千术师", "prefix": "Q", "current": "红袖牌手" },
+    { "id": "twin", "name": "双面赌徒", "prefix": "T", "current": "昼夜双生" },
+    { "id": "reader", "name": "读心师", "prefix": "R", "current": "绯蝶" },
+    { "id": "oracle", "name": "占卜师", "prefix": "O", "current": "弦月" },
+    { "id": "time", "name": "时间旅人", "prefix": "W", "current": "怀表绅士" },
+    { "id": "boxer", "name": "地下拳王", "prefix": "B", "current": "赤拳" },
+    { "id": "storm", "name": "风暴赌徒", "prefix": "S", "current": "蓝电" }
+  ],
+  "series": [
+    {
+      "id": "lantern", "number": 1, "name": "长安灯宴", "color": "#ff9767",
+      "skins": {
+        "mirror": "绮罗照影", "dealer": "红袖书生", "twin": "一面千秋", "reader": "牡丹听心",
+        "oracle": "敦煌月", "time": "司天监", "boxer": "金刚掌", "storm": "惊雷将"
+      }
+    },
+    {
+      "id": "cafe", "number": 2, "name": "雨城周末", "color": "#89d6c1",
+      "skins": {
+        "mirror": "即影即现", "dealer": "拿铁巧手", "twin": "双声道", "reader": "深夜电台",
+        "oracle": "杯底星河", "time": "街角钟匠", "boxer": "晨练冠军", "storm": "闪送骑手"
+      }
+    },
+    {
+      "id": "masque", "number": 3, "name": "午夜假面", "color": "#dc9bff",
+      "skins": {
+        "mirror": "笑面魔术", "dealer": "红羽怪盗", "twin": "悲喜剧", "reader": "玫瑰歌后",
+        "oracle": "紫晶预言", "time": "剧院伯爵", "boxer": "大力绅士", "storm": "电光谢幕"
+      }
+    },
+    {
+      "id": "caravan", "number": 4, "name": "沙海星途", "color": "#ffcc71",
+      "skins": {
+        "mirror": "蜃楼", "dealer": "绯巾行商", "twin": "日月王座", "reader": "金瞳祭司",
+        "oracle": "流沙星图", "time": "沙漏旅人", "boxer": "烈日金腕", "storm": "沙暴领航"
+      }
+    },
+    {
+      "id": "neon", "number": 5, "name": "霓虹赛道", "color": "#ff7bc6",
+      "skins": {
+        "mirror": "棱镜分身", "dealer": "机械快手", "twin": "粉蓝双频", "reader": "心跳频谱",
+        "oracle": "街机占星", "time": "极速计时", "boxer": "荧光重拳", "storm": "雷霆车手"
+      }
+    },
+    {
+      "id": "harbor", "number": 6, "name": "海风假日", "color": "#6ce5f1",
+      "skins": {
+        "mirror": "贝壳幻彩", "dealer": "水手王牌", "twin": "晴雨花衫", "reader": "绯色墨镜",
+        "oracle": "潮汐之眼", "time": "白帆船长", "boxer": "浪花擂主", "storm": "冲浪闪电"
+      }
+    },
+    {
+      "id": "aurora", "number": 7, "name": "极光列车", "color": "#96beff",
+      "skins": {
+        "mirror": "霜花镜", "dealer": "雪松快手", "twin": "初雪双织", "reader": "莓雪呢喃",
+        "oracle": "极光雪景球", "time": "雪线测绘", "boxer": "北境铁拳", "storm": "雪道疾电"
+      }
+    },
+    {
+      "id": "celestial", "number": 8, "name": "星穹王庭", "color": "#f8de98",
+      "skins": {
+        "mirror": "星镜女王", "dealer": "红曜王子", "twin": "日蚀双冠", "reader": "绛星先知",
+        "oracle": "日冕星主", "time": "逆流沙漏", "boxer": "金冕拳皇", "storm": "霆光女王"
+      }
+    }
+  ]
+}
+    </script>
+  </body>
+</html>

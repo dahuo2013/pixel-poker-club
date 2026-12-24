@@ -1,7 +1,5 @@
-import { chromium } from '@playwright/test';
-import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { CHARACTERS } from '../public/model.mjs';
+import { launchBrowser } from './browser.mjs';
 
 const source = new URL('../art-source/v16-close-table/', import.meta.url);
 const dest = new URL('../public/assets/characters/', import.meta.url);
@@ -9,11 +7,7 @@ const sheets = {
   guests: ['bookseller', 'photographer', 'captain', 'barista'],
   regulars: ['nurse', 'musician', 'cardplayer', 'student'],
 };
-const executablePath = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-].find(path => existsSync(path));
-const browser = await chromium.launch({ executablePath });
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage();
   const sources = await Promise.all(Object.entries(sheets).map(async ([name, ids]) => ({
@@ -66,7 +60,7 @@ try {
     ctx.putImageData(image, 0, 0);
     return { png: atlas.toDataURL().split(',')[1], poses };
   }, sources);
-  if (CHARACTERS.some(({ id }) => !poses[id])) throw Error('Missing character in seated cast');
+  if (Object.values(sheets).flat().some(id => !poses[id])) throw Error('Missing character in v16 seated cast');
   await writeFile(new URL('seated.png', dest), Buffer.from(png, 'base64'));
   await writeFile(new URL('seated.json', dest), JSON.stringify(poses));
   console.log(poses);

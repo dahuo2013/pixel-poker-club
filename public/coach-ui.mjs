@@ -1,5 +1,4 @@
-import { cardInfo } from './model.mjs';
-import { escape, formatChips } from './ui.mjs';
+import { escape, formatChips, miniCards } from './ui.mjs';
 
 const streets = { preflop: '翻牌前', flop: '翻牌', turn: '转牌', river: '河牌' };
 const labels = { check: '过牌', call: '跟注', fold: '弃牌', raise: '加注至' };
@@ -24,13 +23,6 @@ export function coachHelp() {
   return `<p>每手 6 人，起始筹码各 50 个大盲（BB）。翻牌前按 UTG → HJ → CO → BTN → SB → BB 行动，翻牌后从按钮左边首位未弃牌者开始。有人弃牌后，你的相对位置会改变。</p>
     <p>翻牌前首次加注叫开池，再加注叫 3-bet。如果开池后已有人跟注，此时再加注叫挤压。只跟到大盲的金额叫跛入。点「提示」查看当前思考方向，复盘中可展开无人入池时的位置范围图。</p>
     <p>权益按当前未弃牌对手随机发牌估算，平分按实际人数分摊。若之后无人再投入，跟注门槛 = 跟注额 ÷ 跟注后底池。SPR 是有效后手与底池之比。实际对手会筛选牌，这些参考不是求解器的精确均衡策略。</p>`;
-}
-
-function cards(values) {
-  return values.map(value => {
-    const { label, suit, red } = cardInfo(value);
-    return `<i class="night-card ${red ? 'red' : ''}">${label}${suit}</i>`;
-  }).join('');
 }
 
 function actionName(spot, action, size) {
@@ -94,8 +86,8 @@ function review(state) {
       <label>最近十手 <select id="coach-history" aria-label="复盘历史">${reviews.map((item, index) =>
         `<option value="${index}" ${index === state.reviewIndex ? 'selected' : ''}>第 ${item.hand} 手 · ${item.position}</option>`).join('')}</select></label>
       <button data-action="coach-review" aria-label="收起复盘">×</button></header>
-    <div class="coach-cards">${cards(hand.hole)}<span>${position(hand.position)}</span>
-      ${spot?.board.length ? `<span>当时桌面</span>${cards(spot.board)}` : ''}</div>
+    <div class="coach-cards">${miniCards(hand.hole)}<span>${position(hand.position)}</span>
+      ${spot?.board.length ? `<span>当时桌面</span>${miniCards(spot.board)}` : ''}</div>
     ${spot ? `<div class="coach-body">
       <nav aria-label="决策记录">${hand.decisions.map((step, i) => `<button data-action="coach-step" data-index="${i}"
         data-status="${step.status}" aria-pressed="${state.decisionIndex === i}"><small>${i+1} · ${streets[step.street]}</small>

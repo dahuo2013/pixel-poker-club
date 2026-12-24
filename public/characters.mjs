@@ -1,144 +1,206 @@
-// Draws the pre-drawn café regulars and the court-card portraits from
-// public/assets/characters (built by tools/prepare-characters.ps1).
-// Seated sprites are re-pixelated at runtime to the size they are shown at, taking each block's most
-// common colour, so every seat shares the room art's chunky pixel grid and outlines stay crisp.
-let atlas = null;
-let meta = null;
-let pixels = null;
-const reduced = new Map();
+import { loadGameImage, pixelRect as box } from './game-image.mjs';
+import { CHARACTERS } from './model.mjs';
+import { STAGE, line, loadActorAtlas, paintActor, ring, sprite, star } from './actor-art.mjs';
+
+const columns = CHARACTERS.length;
+const rows = { idle: 0, win: 1, loss: 2 };
+const mid = STAGE.width / 2;
+const { cos, sin, PI, round } = Math;
+let atlas, courts;
+
+export async function loadRegularArt() {
+  atlas = await loadActorAtlas('regulars/reactions', 31, columns, 3);
+}
 
 export async function loadCharacterAtlas() {
-  const json = async name => {
-    const response = await fetch(`/assets/characters/${name}.json`);
-    if (!response.ok) throw new Error(`Character data failed to load (${response.status}).`);
-    return response.json();
-  };
-  const [data, poses] = await Promise.all([json('characters'), json('seated')]);
-  const image = new Image(), seated = new Image();
-  image.src = `/assets/characters/${data.image}`;
-  seated.src = '/assets/characters/seated.png';
-  await Promise.all([image.decode(), seated.decode()]);
-  const reader = document.createElement('canvas');
-  reader.width = Math.max(image.naturalWidth, seated.naturalWidth);
-  reader.height = image.naturalHeight + seated.naturalHeight;
-  const context = reader.getContext('2d', { willReadFrequently: true });
-  context.drawImage(image, 0, 0);
-  context.drawImage(seated, 0, image.naturalHeight);
-  pixels = context.getImageData(0, 0, reader.width, reader.height);
-  for (const guest of data.characters) {
-    const [x, y, w, h] = poses[guest.id];
-    guest.seated = [x, y + image.naturalHeight, w, h];
-  }
-  meta = data;
-  atlas = image;
+  await Promise.all([
+    loadRegularArt(),
+    loadGameImage('/assets/characters/courts.png', 177, 75).then(image => { courts = image; })
+      .catch(error => console.warn('Court portraits unavailable:', error)),
+  ]);
 }
 
 export const hasCharacterAtlas = () => Boolean(atlas);
 
-// [width, height] that fits every character's front pose (used for wardrobe portraits).
-export function characterFrame() {
-  if (!meta) return null;
-  return [Math.max(...meta.characters.map(item => item.front[2])), Math.max(...meta.characters.map(item => item.front[3]))];
+export function drawCourt(ctx, rank, width, height) {
+  if (!courts) return;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(courts, 'JQK'.indexOf(rank) * 59, 0, 59, 75, 0, 0, width, height);
 }
 
-function rectFor(index, pose) {
-  return meta?.characters[index - 1]?.[pose];
+// Even with both atlas downloads unavailable, never give the hooded guest a custom face.
+function hood(ctx, x, y, h) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(h / 128, h / 128);
+  for (let i = 0; i < 32; i++) {
+    const r = Math.min(61, 5 + i * 3, i < 18 ? 34 : 61);
+    box(ctx, '#292538', -r, -128 + 4 * i, r * 2, 4);
+    const gap = Math.min(i - 9, 22 - i) * 5;
+    if (gap > 0) box(ctx, '#030308', -gap, -128 + 4 * i, gap * 2, 4);
+  }
+  for (const dx of [-17, 17]) box(ctx, '#bdb5b8', dx, -44, 2, 26);
+  ctx.restore();
 }
 
-export function characterPose(index, pose) {
-  const rect = rectFor(index, pose);
-  if (!rect) return null;
-  return { width: rect[2], height: rect[3] };
+export function drawCharacter(ctx, index, view, width, height) {
+  const guest = CHARACTERS[index - 1];
+  if (!guest) return false;
+  if (!atlas) {
+    if (guest.id !== 'gto') return false;
+    hood(ctx, width / 2, height, Math.min(width, height));
+    return true;
+  }
+  const w = atlas.naturalWidth / columns, h = atlas.naturalHeight / 3;
+  const size = view === 'face' ? round(h * .66) : h;
+  const sw = view === 'full' ? w : size;
+  const scale = Math.min(width / sw, height / size);
+  ctx.imageSmoothingEnabled = scale < 1;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(atlas, (index - 1) * w + (w - sw) / 2, 0, sw, size,
+    (width - sw * scale) / 2, height - size * scale, sw * scale, size * scale);
+  return true;
 }
 
-// Mode-filter reduction of one atlas rectangle to width×height, cached per size.
-function reduce(rect, width, height) {
-  const key = `${rect.join(',')}:${width}x${height}`;
-  if (reduced.has(key)) return reduced.get(key);
-  const [sx, sy, sw, sh] = rect;
-  const out = new ImageData(width, height);
-  const fx = sw / width, fy = sh / height;
-  const counts = new Map();
-  for (let oy = 0; oy < height; oy++) {
-    const y0 = sy + Math.floor(oy * fy), y1 = Math.max(y0 + 1, sy + Math.floor((oy + 1) * fy));
-    for (let ox = 0; ox < width; ox++) {
-      const x0 = sx + Math.floor(ox * fx), x1 = Math.max(x0 + 1, sx + Math.floor((ox + 1) * fx));
-      counts.clear();
-      let total = 0, solid = 0, best = -1, bestCount = 0;
-      for (let y = y0; y < y1; y++) {
-        for (let x = x0; x < x1; x++) {
-          total++;
-          const offset = (y * pixels.width + x) * 4;
-          if (pixels.data[offset + 3] < 128) continue;
-          solid++;
-          const r = pixels.data[offset], g = pixels.data[offset + 1], b = pixels.data[offset + 2];
-          const bin = (r >> 4) << 8 | (g >> 4) << 4 | (b >> 4);
-          const entry = counts.get(bin) || [0, 0, 0, 0];
-          entry[0]++; entry[1] += r; entry[2] += g; entry[3] += b;
-          counts.set(bin, entry);
-          if (entry[0] > bestCount) { bestCount = entry[0]; best = bin; }
+// Local props only. Losing reverses the motion or breaks the character's signature motif.
+function props(ctx, win, t, paint, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const u = (t * 1.25 + i * .383) % 1;
+    const x = mid + (i % 2 ? 1 : -1) * ((win ? 68 : 55) + i * 31 % 23 + 7 * sin(9 * t + i));
+    paint(x, win ? 160 - u * 140 : 20 + u * 136, i, u);
+  }
+}
+
+const effects = {
+  photographer: {
+    color: '#8cdfff', lift: .16,
+    foreground(ctx, t, x, height) {
+      const flash = Math.max(0, 1 - Math.abs(t - .22) * 14, 1 - Math.abs(t - .48) * 18);
+      if (!flash) return;
+      ctx.globalAlpha *= flash;
+      const y = STAGE.height - height * .59;
+      star(ctx, '#fff', x - 10, y, round(41 * flash));
+      ring(ctx, '#fff', x - 10, y, 4 + 34 * (1 - flash), 1, 3);
+    },
+    effect(ctx, win, t) {
+      props(ctx, win, t, (x, y, i) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(sin(t * 8 + i) * .4);
+        box(ctx, '#fff4db', -10, -11, 20, 23);
+        box(ctx, win ? '#467ac5' : '#56576f', -8, -9, 16, 15);
+        if (win) star(ctx, '#ffe350', 0, -2, 4);
+        else line(ctx, '#c5cae3', -7, 6, 7, -8, 2);
+        ctx.restore();
+      }, 4);
+    },
+  },
+  barista: {
+    color: '#50e0aa', lift: .19,
+    effect(ctx, win, t) {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 32; i++) {
+          const x = mid + side * (65 + 8 * cos(i * .29 + t * 14));
+          box(ctx, win ? '#fff2cecf' : '#9eb8ec99', x, (win ? 117 : 92) - i * (win ? 3 : 2), 3, 3);
         }
       }
-      if (solid * 2 < total) continue;
-      const [count, r, g, b] = counts.get(best);
-      const target = (oy * width + ox) * 4;
-      out.data[target] = r / count; out.data[target + 1] = g / count; out.data[target + 2] = b / count; out.data[target + 3] = 255;
-    }
-  }
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  canvas.getContext('2d').putImageData(out, 0, 0);
-  reduced.set(key, canvas);
-  return canvas;
-}
+      props(ctx, win, t, (x, y) => {
+        box(ctx, win ? '#9f491b' : '#82a9df', x - 4, y - 6, 9, 12);
+        line(ctx, '#ffe2a3', x + 2, y - 5, x - 2, y + 4, 2);
+      });
+    },
+  },
+  perfumer: {
+    color: '#63ffa9', lift: .14,
+    effect(ctx, win, t) {
+      props(ctx, win, t, (x, y, i) => {
+        if (win) ring(ctx, '#baffef', x, y, 4 + i % 6, 1, 1);
+        for (let n = 0; n < (win ? 5 : 1); n++) {
+          const a = t * 9 + n * PI * .4;
+          box(ctx, i % 2 ? '#74eea6' : '#ffc6de', x + cos(a) * 5, y + sin(a) * 5, 5, 4);
+        }
+      }, 12);
+    },
+  },
+  cuber: {
+    color: '#66caff', lift: .22,
+    effect(ctx, win, t) {
+      const tiles = ['#ff5646', '#57c7ff', '#69e182', '#ffeb45', '#fff0ce'];
+      props(ctx, win, t, (x, y, i, u) => {
+        for (let k = 0; k < 9; k++) {
+          const step = win ? 6 : 6 + round(8 * u);
+          box(ctx, tiles[(i + (win ? 0 : k)) % tiles.length], x + (k % 3 - 1) * step,
+            y + (Math.floor(k / 3) - 1) * step, 5, 5);
+        }
+      }, 4);
+    },
+  },
+  sugar: {
+    color: '#ff77ae', lift: .26,
+    effect(ctx, win, t) {
+      props(ctx, win, t, (x, y, i) => {
+        for (let k = 0; k < (win ? 4 : 1); k++) {
+          const a = t * 16 + k * PI / 2;
+          line(ctx, k % 2 ? '#ff598d' : '#fff6b6', x, y, x + cos(a) * 10, y + sin(a) * 10, 4);
+        }
+        star(ctx, '#ffbc31', x, y, i % 3 + 2);
+      }, 6);
+    },
+  },
+  watchmaker: {
+    color: '#56e6d5', lift: .13,
+    effect(ctx, win, t) {
+      for (const side of [-1, 1]) {
+        const x = mid + side * (win ? 87 : 68), y = 66 + side * 15;
+        const angle = win ? t * 17 : -Math.min(t, .54) * 9;
+        ring(ctx, win ? '#fff295' : '#b5b8e2', x, y, 23);
+        for (let i = 0; i < 12; i++) box(ctx, '#fff3cd', x + 18 * cos(i * PI / 6), y + 18 * sin(i * PI / 6), 3, 3);
+        line(ctx, '#fff', x, y, x + 16 * sin(angle), y - 16 * cos(angle), 2);
+        line(ctx, '#ff9526', x, y, x + 10 * sin(angle / 3), y - 10 * cos(angle / 3), 3);
+      }
+    },
+  },
+  climber: {
+    color: '#ff6147', lift: .3,
+    effect(ctx, win, t) {
+      props(ctx, win, t, (x, y) => {
+        for (const side of [-1, 1]) line(ctx, win ? '#fff6cc' : '#a1b1e9', x, y, x + side * 11, y + (win ? 10 : -10), 4);
+      });
+    },
+  },
+  neon: {
+    color: '#56eaff', lift: .24,
+    effect(ctx, win, t) {
+      for (const side of [-1, 1]) {
+        let x = mid + side * 74;
+        for (let k = 0; k < 7; k++) {
+          const next = mid + side * (78 + 17 * sin(k * 7 + t * 27));
+          if (win || (k + Math.floor(t * 15)) % 3) {
+            line(ctx, side < 0 ? '#52eaff' : '#ff56cf', x, 23 + k * 18, next, 41 + k * 18, 5);
+            line(ctx, '#fff', x + 1, 24 + k * 18, next + 1, 42 + k * 18, 2);
+          }
+          x = next;
+        }
+      }
+    },
+  },
+  gto: {
+    color: '#43ffcb', lift: .07,
+    effect(ctx, win, t) {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 42; i++) {
+          const row = Math.floor(i / 6), x = mid + side * (56 + i % 6 * 7);
+          const scan = Math.floor(t * 26) % 7;
+          const y = 42 + row * 7 + (win ? 0 : round(t * (i % 5) * 14));
+          box(ctx, row === scan ? '#fff' : win ? '#45f9c3' : '#dc6479', x, y, 5, (i + scan) % 3 ? 5 : 2);
+        }
+      }
+    },
+  },
+};
 
-// Seated poses face right in the atlas; mirror flips them for seats on the right of the table.
-export function drawCharacterPose(ctx, index, pose, mirror, width, height) {
-  const rect = rectFor(index, pose);
-  if (!rect || !pixels) return false;
-  const sprite = reduce(rect, width, height);
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (mirror) { ctx.translate(width, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(sprite, 0, 0);
-  ctx.restore();
-  return true;
-}
-
-// J, Q and K portraits for card faces, drawn into the given box keeping their aspect.
-export function drawCourt(ctx, rank, width, height) {
-  const rect = meta?.courts?.[rank];
-  if (!rect) return false;
-  const scale = Math.min(width / rect[2], height / rect[3]);
-  const w = Math.round(rect[2] * scale), h = Math.round(rect[3] * scale);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(atlas, rect[0], rect[1], rect[2], rect[3], Math.round((width - w) / 2), height - h, w, h);
-  return true;
-}
-
-function sourceRect(entry, view) {
-  const [x, y, w, h] = entry.front;
-  const [faceX, faceY, faceSize] = entry.face;
-  if (view === 'face') return [faceX, faceY, faceSize, faceSize];
-  if (view === 'portrait') {
-    const size = Math.min(w, Math.round(faceSize * 1.7));
-    const left = Math.max(x, Math.min(x + w - size, Math.round(faceX + faceSize / 2 - size / 2)));
-    return [left, y, size, size];
-  }
-  return [x, y, w, h];
-}
-
-// view: 'face' | 'portrait' | 'full'. 'full' is the whole front pose, bottom-aligned and centred.
-export function drawCharacter(ctx, index, view, width, height) {
-  const entry = meta?.characters[index - 1];
-  if (!entry) return false;
-  const [x, y, sourceWidth, sourceHeight] = sourceRect(entry, view);
-  const scale = Math.min(width / sourceWidth, height / sourceHeight);
-  const drawWidth = sourceWidth * scale, drawHeight = sourceHeight * scale;
-  // Whole-number enlargements stay crisp; reductions and odd ratios are filtered so outlines do not break up.
-  ctx.imageSmoothingEnabled = !(scale >= 1 && Number.isInteger(scale));
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(atlas, x, y, sourceWidth, sourceHeight, (width - drawWidth) / 2, height - drawHeight, drawWidth, drawHeight);
-  return true;
+export function paintRegularFrame(canvas, index, pose, t, arms = null) {
+  const guest = CHARACTERS[index - 1].id;
+  const draw = atlas ? (ctx, x, y, h) => sprite(ctx, atlas, columns, 3, index - 1, rows[pose], x, y, h) : hood;
+  paintActor(canvas, pose, t, arms, draw, { guest, ...effects[guest] });
 }

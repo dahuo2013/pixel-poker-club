@@ -1,11 +1,13 @@
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from itertools import combinations
+from operator import itemgetter
 from random import SystemRandom
 
 from .seats import order_after
 
 HAND_NAMES = ("高牌", "一对", "两对", "三条", "顺子", "同花", "葫芦", "四条", "同花顺")
+ROYAL_FLUSH = (8, 14)
 
 
 @dataclass(frozen=True)
@@ -21,48 +23,68 @@ def shuffled_deck():
     return deck
 
 
-def rank_five(cards):
-    ranks = sorted((c % 13 + 2 for c in cards), reverse=True)
-    flush = all(c // 13 == cards[0] // 13 for c in cards)
-    counts = Counter(ranks)
-    straight = 0
-    if len(counts) == 5:
-        if ranks[0] - ranks[-1] == 4:
-            straight = ranks[0]
-        elif ranks == [14, 5, 4, 3, 2]:
-            straight = 5
-    groups = sorted(((count, rank) for rank, count in counts.items()), reverse=True)
-    pattern, ordered = zip(*groups)
-    if flush and straight:
-        return 8, straight
-    if pattern[0] == 4:
-        return 7, *ordered
-    if pattern == (3, 2):
-        return 6, *ordered
+def _straight(ranks):
+    if 14 in ranks:
+        ranks = [*ranks, 1]
+    for i in range(len(ranks) - 4):
+        if ranks[i] - ranks[i + 4] == 4:
+            return ranks[i]
+
+
+def hand_score(cards):
+    """Score five to eight dealt cards without selecting the physical winning five."""
+    counts = Counter(c % 13 + 2 for c in cards)
+    ranks = sorted(counts, reverse=True)
+    suits = [c // 13 for c in cards]
+    flush = None
+    for suit in range(4):
+        if suits.count(suit) >= 5:
+            flush = sorted((c % 13 + 2 for c in cards if c // 13 == suit), reverse=True)
+            if high := _straight(flush):
+                return 8, high
+            break
+
+    # With a sixth community card a flush can coexist with quads or a full house.
+    groups = sorted(ranks, key=counts.get, reverse=True)
+    first, second = groups[0], groups[1]
+    if counts[first] == 4:
+        return 7, first, max(r for r in ranks if r != first)
+    if counts[first] == 3 and counts[second] >= 2:
+        # Two triples plus a higher pair are possible with eight cards.
+        return 6, first, max(r for r in groups[1:] if counts[r] >= 2)
     if flush:
-        return 5, *ranks
-    if straight:
-        return 4, straight
-    if pattern[0] == 3:
-        return 3, *ordered
-    if pattern[:2] == (2, 2):
-        return 2, *ordered
-    if pattern[0] == 2:
-        return 1, *ordered
-    return 0, *ordered
+        return 5, *flush[:5]
+    if high := _straight(ranks):
+        return 4, high
+    if counts[first] == 3:
+        return 3, *groups[:3]
+    if counts[second] == 2:
+        return 2, first, second, max(groups[2:])
+    if counts[first] == 2:
+        return 1, *groups[:4]
+    return 0, *ranks[:5]
+
+
+def hand_name(score):
+    return "皇家同花顺" if score == ROYAL_FLUSH else HAND_NAMES[score[0]]
 
 
 def evaluate_hand(cards):
     if not 5 <= len(cards) <= 8 or len(set(cards)) != len(cards):
         raise ValueError("A hand must contain five to eight unique cards.")
-    score, best = max(((rank_five(c), c) for c in combinations(cards, 5)), key=lambda pair: pair[0])
-    return Hand(score, best, "皇家同花顺" if score == (8, 14) else HAND_NAMES[score[0]])
+    # Preserve the first matching combination in deal order for card highlighting.
+    score, best = max(((hand_score(c), c) for c in combinations(cards, 5)), key=itemgetter(0))
+    return Hand(score, best, hand_name(score))
+
+
+def low_rank(card):
+    return (card + 1) % 13 + 1
 
 
 def low_hand(cards):
     by_rank = {}
     for card in cards:
-        rank = (card % 13 + 1) % 13 + 1
+        rank = low_rank(card)
         if rank <= 8:
             by_rank.setdefault(rank, card)
     if len(by_rank) < 5:

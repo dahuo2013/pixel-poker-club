@@ -1,4 +1,5 @@
 import { cycle, dot } from './paint.mjs';
+import { createBuffer } from '../game-image.mjs';
 
 const { cos, round } = Math;
 const POSES = ['sleep', 'drowsy', 'awake', 'action'];
@@ -55,9 +56,7 @@ function breathing(atlas, cache, pet, pose, lift) {
   const key = `${pet.id}:${pose}:${lift}`;
   let canvas = cache.get(key);
   if (canvas) return canvas;
-  canvas = document.createElement('canvas');
-  canvas.width = pet.width;
-  canvas.height = pet.height;
+  canvas = createBuffer(pet.width, pet.height);
   const local = canvas.getContext('2d');
   local.imageSmoothingEnabled = false;
   const [top, bottom] = pet.body[pose];

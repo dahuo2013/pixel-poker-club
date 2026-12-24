@@ -56,19 +56,22 @@ class Rooms:
 
     def expire(self):
         now = now_ms()
-        for code, room in list(self.rooms.items()):
+        for room in list(self.rooms.values()):
             if not room.clients and now - room.last_activity > self.room_expiry_ms:
-                room.cancel_timer()
-                del self.rooms[code]
+                self._discard(room)
         for token, session in list(self.sessions.items()):
             if not session.deliver and now - session.last_seen > 86_400_000:
                 if session.code:
                     self.leave(session)
                 del self.sessions[token]
 
+    def _discard(self, room):
+        room.cancel_timer()
+        del self.rooms[room.code]
+
     def close(self):
-        for room in self.rooms.values():
-            room.cancel_timer()
+        for room in list(self.rooms.values()):
+            self._discard(room)
 
     def broadcast(self, room):
         """Resolve automatic choices and set the deadline before projecting each seat's view."""
@@ -117,12 +120,13 @@ class Rooms:
         if not room or not room.table.player(session.id):
             return
         room.detach(session)
-        if isinstance(room.table, CoachTable):
-            room.cancel_timer()
-            del self.rooms[room.code]
-        else:
-            room.table.leave(session.id)
-            self.broadcast(room)
+        # Offline humans can return; bots, folded leavers and pending career exits cannot.
+        if not room.clients and all(p.id == session.id or p.is_bot or p.departed or getattr(p, "leaving", False)
+                                    for p in room.table.players):
+            self._discard(room)
+            return
+        room.table.leave(session.id)
+        self.broadcast(room)
 
     def create(self, session, message):
         if len(self.rooms) >= 100:

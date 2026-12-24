@@ -76,7 +76,8 @@ class Room:
         if count < 1 or len(self.table.players) + count > CAPACITY:
             raise GameError("最多可以坐 10 人。")
         for i in range(count):
-            self.table.add_player(f"bot-{uuid4()}", **bot_profile(self.table.players, i), is_bot=True)
+            profile = {} if isinstance(self.table, CareerTable) else bot_profile(self.table.players, i)
+            self.table.add_player(f"bot-{uuid4()}", **profile, is_bot=True)
 
     def start_next(self):
         table = self.table

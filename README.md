@@ -30,10 +30,16 @@ py -3.12 -m venv .venv
 - **一个人体验**：点「单人练习」，自动加入 4 位机器人。手机只支持横屏玩牌，竖屏点练习会等到横屏才开局。
 - **坐满十人**：房主点击「10」，空座会补成机器人；本手中途入座的玩家下一手参与。
 - **朋友一起玩**：创建好友房，发出邀请链接或六位房间码，2 人即可开局。
-- **修改角色**：点「捏脸工坊」；可以保存三个本地造型。
+- **修改角色**：点「捏脸工坊」选择九位雨夜常客或自定义像素人。新玩家以小雨入座，已有造型沿用原编号，可保存三个本地造型。
 - **操作**：按钮或快捷键 `F` 弃牌、`C` 过牌/跟注、`R` 按当前金额下注/加注、`A` 全下。
 - **补充筹码**：筹码为零时，在两手之间免费补满。
 - **声音**：牌桌右上角 `♪` 按钮开启，默认关闭。
+
+**雨夜常客**：小雨、阿哲、岑青、祁越、唐梨、程铎、罗伊、乔蓝和始终戴着黑色兜帽的 GTO 是普通桌初始阵容。打开 `/casting.html#A`，点「九人赢输动作」看[九人三态](public/assets/characters/regulars/reactions.png)，或点「同桌预览」指定赢家。B 海湾周末、C 午夜爵士、D 街区潮流仍是[试选造型](public/assets/characters/regulars/lineup.png)，混搭只改网址，不写入游戏。
+
+普通桌与职业局共用胜利皇冠、金币喷泉和烟花，分池时所有赢家都庆祝。普通桌自己的结算动作显示在左上方。满桌从左到右分为 **1、2、3、4、5、4、3、2、1** 层，近席人物、前臂和特效可以遮住远席，手牌、筹码和操作区仍在上方。
+
+**八人旧稿**：[原版坐姿与四套候选存档](public/archive/casting-v29.html) 可离线混搭。旧的八位搭配如 `/casting.html#ACAAAAAA` 仍打开当时的角色。
 
 简单档沿用原来的牌力和跟注价格判断。中等档会按位置选牌，结合成牌、听牌和底池赔率行动。困难档还会根据本手的公开下注记录估算对手可能持有的牌，模拟多人摊牌，并调整下注尺度和诈唬频率。所有档位只看自己的底牌及公开信息，不读取其他底牌和未来发牌。
 
@@ -53,9 +59,15 @@ py -3.12 -m venv .venv
 
 点紫色「职业娱乐局」，选择职业后按「入座练习」或「创建好友房」。好友通过房间码加入，开局前点右下角「换职业」。发牌后锁定座位，断线可重连。
 
-**先看角色**：在首页地址末尾加 `#careers` 可直达选职页。选中头像，点「待机 / 绝活 / 大招 / 赢牌 / 输牌」反复试演，也可以暂停看细节。预览不入座、不消耗灵感。[十个职业同屏动图](art-previews/v22-careers/cast.webp)
+**先看角色**：在首页地址末尾加 `#careers` 可直达选职页。选中头像，点「待机 / 绝活 / 大招 / 赢牌 / 输牌」反复试演，也可以暂停看细节。预览不入座、不消耗灵感。[幻术师「镜狐」动图](art-previews/v23-illusionist/mirror-motion.webp) · [读心师「绯蝶」四态](art-previews/v25-reader/reader.png) · [炼金师「苔林魔女」和逆命师「莓果邮差」四态](art-previews/v27-careers/poses.png) · [手机横屏十人桌与四种背景](art-previews/v23-illusionist/mobile-scenes.webp)
 
-实战中，自己的角色在左侧职业牌上，对手的职业造型到发牌时才公开。出招时有专属特写，需选牌时人物出现在选择框内。分池时所有赢得底池的玩家都会庆祝，没参与这手的玩家不会做输牌动作。职业造型不覆盖捏脸存档，普通桌和教学桌仍用原来的角色。
+**职业皮肤存档**：[八职业试选页](public/archive/casting-v28.html) 保留[64 款编号总览](public/assets/characters/casting/lineup.png)、当时的原版对照、整套试穿、混搭同桌和复制选择。可直接打开本地 HTML，或访问游戏服务的 `/archive/casting-v28.html`。旧链接如 `/casting.html#Q3` 仍会打开对应存档。
+
+**旧页存档**：[炼金师和逆命师试选页](public/archive/casting-v26.html#L8-N2) 保留原 16 款、原版头像与桌面，可本地打开。旧链接 `/casting.html#L8-N2` 仍会打开当时的搭配，和实战采用的 L3、N2 相互独立。
+
+十个职业各有独立角色名。真人保留自己的昵称；职业机器人在大厅和发牌前的投票中只显示「牌客」及编号，首手发牌后才以角色名参与牌局和排名。
+
+实战中，自己的角色在左侧职业牌上，对手的职业造型到发牌时才公开。出招时有专属特写，需选牌时人物出现在选择框内。分池时所有赢得底池的玩家都会庆祝，没参与这手的玩家不会做输牌动作。职业造型不覆盖捏脸存档，普通桌和教学桌仍用原来的角色。大图加载失败会自动改用轻量图集；两份都不可用时，点「重试职业造型」即可在原牌局恢复。
 
 - **节奏**：练习默认与好友局一样从 2 点灵感起步。每参与一手且未出招，结算回 1 点，上限 4。每手限一招，绝活消耗 1 或 2 点，使用后隔一手才能再用；大招消耗 4 点，每场一次。练习时也可选满灵感或指定首手事件。
 - **取舍**：强力换牌、预知或看穿对手底牌会限制当街加注。擂台需自愿参加，未获应战或炼金失败时退还实际消耗，但本手不可重试。
@@ -85,6 +97,8 @@ py -3.12 -m venv .venv
 首页第一幕是「西雅图雨夜咖啡馆」。当前 v08 保留 v07 的明亮城市灯光（窗灯比原画平均亮约 30%，带暖色像素光晕），闪烁节奏回到每扇窗约每秒一次可见变化（稳定微闪、慢速跳闪或短暂熄灭），11 盏塔顶红色航空警示灯各自按节奏闪烁。轮船速度减半，约 2 分钟（119 秒）从左侧玻璃外横穿三块玻璃后再循环。呼吸只抬起动物自身像素，窗框、阳台栏杆、立柱、窗台和花箱都会正确遮挡轮船与倒影。右下角可以暂停或进入「沉浸欣赏」，按 `Esc` 返回菜单；若按钮显示「播放动效」，点击即可开启。若刷新后恢复到原牌局，先离桌回首页。
 
 入座后，点房间码旁的**「场景 ▾」**，可在「西雅图雨夜」「西雅图晴天」「拉斯维加斯赌场」「成都麻将馆」之间切换。[四景动态预览](art-previews/v21-backdrops/scenes.webp)。背景选择仅影响自己的画面，浏览器会记住选择。动效开关与首页共用，暂停动画不会暂停牌局计时。
+
+换景时如果个别贴图重试后仍未加载，会先显示所选场景的静态图。重新选择同一场景即可重试动效，无需离桌。
 
 两幅西雅图场景是同一家猫狗咖啡馆的昼夜两景：全景落地窗外是太空针塔、海湾和缓缓驶过的渡轮（雨夜有城市灯火、雨丝和玻璃水珠，晴天有雪山、海鸥和水面闪光）。窗前猫爬架上睡着橘猫和黑白长毛猫，绿色窗台软垫上睡着柴犬、Labradoodle 和窝里的约克夏。熟睡时身体随呼吸起伏；它们会轮流醒来：先迷糊睁眼，再抬头张望，然后橘猫和柴犬、Labradoodle 打哈欠，黑白猫舔爪，约克夏连叫几声，最后慢慢睡回去。赌场有巡场侍者、酒廊客人和老虎机玩家；麻将馆有出牌和喝茶的牌友、送茶人和庭院行人。背景人物和宠物不占牌桌座位。
 
@@ -167,7 +181,7 @@ flowchart TD
   Data -->|catalog.py| Career
 ```
 
-**模块边界：** `rooms.py` 决定会话属于哪张桌，`game_room.py` 决定这个座位能做什么，`turns.py` 决定何时轮到谁。`table.py` 和 `poker.py` 决定钱怎么扣、牌怎么比、底池怎么分。浏览器不会另算赢家。首页与牌桌共用 `unified-scene.mjs` 的动画时钟，具体背景在 `public\backdrops`。
+**模块边界：** `rooms.py` 管会话与房间，`game_room.py` 校验本桌操作，`turns.py` 管计时。`table.py` 管下注，`poker.py` 的 `hand_score` 供牌局、机器人和教学共用；结算时才由 `evaluate_hand` 找出实际获胜的五张牌。`strategy.py` 只按公开行动和当前座位的手牌估算权益，不负责派彩。首页与牌桌共用 `unified-scene.mjs` 的动画时钟，具体背景在 `public\backdrops`。
 
 **协作：** [AGENTS.md](AGENTS.md) 按任务列出入口、必须保持的约定和最小测试。[工程评审](docs/engineering-review.md#中文)记录可复现的问题、已采取的改动和单进程架构的边界。
 
@@ -207,11 +221,13 @@ node .\tools\code-map.mjs --check
 
 Windows 下用 `.\tools\prepare-unified-scene.ps1` 从完整原画重新生成当前资源。所有图层统一在 1280×720 坐标内，复用绘图缓冲，不预加载整屏视频帧。当前底图与图片纹理约 6.75 MiB，复用缓冲约 5 MiB，合计约 11.7 MiB，不含浏览器、主画布、JS 对象及平台缓存。`node tools\inspect-scene.mjs` 会把呼吸变化像素、栏杆遮挡和窗灯闪烁的放大诊断图输出到 `art-previews\v08-bright-calm-lights\analysis`。旧的 `prepare-pet-assets.ps1` 是 v03 对照流程，不用于当前首页。
 
-修改 `public\room-layout.mjs` 的 `TABLE` 后运行 `node tools\prepare-round-table.mjs` 生成圆桌。`node tools\prepare-seated-cast.mjs` 从 `art-source\v16-close-table` 生成入座图集。`node tools\preview-table.mjs` 用固定牌面导出构图对照图；`node tools\capture-room.mjs` 连接已运行的服务，导出实机预览到 `art-previews\v17-low-table`。
+修改 `public\room-layout.mjs` 的 `TABLE` 后运行 `node tools\prepare-round-table.mjs` 生成圆桌。`pngjs` 只用于离线编码，随 `npm ci` 安装，不进入浏览器或 Python 服务。预览工具和 Playwright 共用 `tools\browser.mjs` 选择浏览器。`node tools\preview-table.mjs` 用固定牌面导出构图对照图；`node tools\capture-room.mjs` 连接已运行的服务，导出实机预览到 `art-previews\v17-low-table`。
 
-职业原画在 `art-source\v22-careers`。仅重新制图时需要 Pillow 和 NumPy：用装有这两个包的 Python 运行 `python tools\prepare-career-cast.py`。图集每格 152×128，列按 `public\career-art.mjs` 的 `CAST` 编号，四行依次是待机、出招、赢牌、输牌。绝活和大招共用出招姿态，动作幅度、持续时间和特效不同。
+职业原画在 `art-source\v22-careers`，正式换装来自 `v23-illusionist`（镜狐）、`v25-reader`（绯蝶）和 `v27-careers`（苔林魔女、莓果邮差）。仅重新制图时需要 Pillow 和 NumPy：运行 `python tools\prepare-career-cast.py`。标准图集每格 152×128，轻量版每格 76×64；列按 `public\career-art.mjs` 的 `CAST` 编号，四行依次是待机、出招、赢牌、输牌。绝活和大招共用出招姿态，动作幅度、持续时间和特效不同。
 
-角色、荷官、空椅和扑克人像的原画都在 `art-source\v13-mockup-style`（纯色或透明背景，每张图并排画若干姿势）。修改后运行 `.\tools\prepare-characters.ps1`：按空隙自动切分姿势、抠掉背景、取众数色缩小，输出 `public\assets\characters\characters.png`（约 1760×491：正面姿势 + 荷官、四分之三侧身 + 空椅、J/Q/K）和坐标文件 `characters.json`；放大检查图在 `art-previews\v13-mockup-style\character-atlas-x2.png`。网页加载后还会把每个角色按座位大小再「像素化」一次，所以远近座位的像素颗粒一样粗。新增角色时，在脚本的 `$characters` 列表和 `public\model.mjs` 的 `CHARACTERS` 中按相同顺序各加一项，并同步更新 `shared\catalog.json` 的 `AVATAR_LIMITS.character`。
+`python tools\prepare-casting.py --regulars` 用 `art-source\v29-regulars`、`v30-regulars` 和 `v31-rain` 生成四套试选图、正式雨夜角色图集 `regulars\reactions.png` 及半尺寸备用版。列按 `shared\catalog.json` 的 `CHARACTERS` 排列，三行依次为待机、赢牌、输牌。`avatar.character` 为列号加一，0 为自定义。`--v29` 仅重建八人存档的四套候选；不带参数仅重建 v28 职业试选图集。
+
+旧图集由 `.\tools\prepare-characters.ps1`（v13）及 `node tools\prepare-seated-cast.mjs`（v16）重建。`--regulars` 从 v13 的 `characters.png` 和 `characters.json` 单独导出 `courts.png`，正式牌桌无需下载旧人物即可绘制 J/Q/K。
 
 更换端口：
 
@@ -228,8 +244,8 @@ $env:PORT = "3200"
 |---|---|
 | `art-source` | `v04-unified` 保存完整原画、全景动作版本和 `07-pets-removed.png` 无宠物底图；`v09-room` 保存牌桌原画；`v13-mockup-style` 保存当前牌桌原画、8 位常客的两姿势图、荷官与空椅、J/Q/K 人像和参考效果图（`v11`/`v12` 为上一版画风，保留对照）（上一版角色移到 `archive\v10-characters-retired`）；`concepts` 保存最早三张设计图，其他旧源图保留对照 |
 | `public\assets\v06` | 当前底图、带动物遮罩的动作区、原画船与热气、月光区域、含栏杆的玻璃遮罩、整窗灯光与红色信号灯数据及场景坐标 |
-| `public\assets\room` | 四幅牌桌背景 `seattle-rain.png`、`seattle-sun.png`、`las-vegas.png`、`chengdu.png`；咖啡馆昼夜宠物图集 `seattle-rain-pets.png`、`seattle-sun-pets.png`（每只 4 个姿态），共用的玻璃遮罩 `seattle-glass.png` 与渡轮 `seattle-ferry.png`，场景缩略图 `seattle-*-thumb.png`；背景人物 `room-guests.png`，透明圆桌 `low-table.png` |
-| `public\assets\characters` | 常客与扑克人像 `characters.png`、入座姿势 `seated.png` 及坐标文件；职业专用透明图集 `careers.png`（按需加载） |
+| `public\assets\room` | 四幅牌桌背景 `seattle-rain.png`、`seattle-sun.png`、`las-vegas.png`、`chengdu.png`；咖啡馆昼夜宠物图集 `seattle-rain-pets.png`、`seattle-sun-pets.png`（每只 4 个姿态），共用的玻璃遮罩 `seattle-glass.png` 与渡轮 `seattle-ferry.png`，四景缩略图 `*-thumb.png`（320×135）；背景人物 `room-guests.png`，透明圆桌 `low-table.png` |
+| `public\assets\characters` | 雨夜三态 `regulars\reactions.png` 与轻量版、扑克人像 `courts.png`、职业图集 `careers.png` 与轻量版；旧图保留作源素材 |
 | `public\fonts` | 界面像素字体 Fusion Pixel（12px 简体中文，SIL OFL 1.1 开源授权；授权文本 `OFL-fusion-pixel.txt` 与 `LICENSES` 一起保留） |
 | `art-previews` | 固定保留的效果截图与导出的动态预览，按版本分目录 |
 | `test-results` | 自动化测试临时截图；后续测试会覆盖，重要预览另存到 `art-previews` |
@@ -240,7 +256,7 @@ $env:PORT = "3200"
 
 ## 数据保存范围
 
-昵称、外观、三个造型、AI 难度、背景与动效偏好保存在此浏览器的 `localStorage`。座位身份保存在各标签页的 `sessionStorage`，刷新可重连。断线保留座位；主动离席会弃牌，当手派彩后释放座位。换房清空草稿和调额，不影响个人偏好。牌局、聊天和筹码保存在服务器内存，重启会重置。不要把自己的浏览器存储发给别人。
+昵称、外观、三个造型、AI 难度、背景与动效偏好保存在此浏览器的 `localStorage`。座位身份保存在各标签页的 `sessionStorage`，刷新可重连。断线保留座位；主动离席会弃牌，当手派彩后释放座位。最后一位真人主动离开且无人保留离线座位时，立即关闭房间。同一轮更新保留调额输入，换房清空草稿和调额，不影响个人偏好。牌局、聊天和筹码保存在服务器内存，重启会重置。不要把自己的浏览器存储发给别人。
 
 这是验证玩法与美术方向的 MVP，不包含账号系统、云存档、语音、公网匹配或付费内容。
 

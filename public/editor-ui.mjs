@@ -16,7 +16,7 @@ function roleOptions(state) {
   const current = state.draft.avatar.character;
   const card = (value, name, title, blurb) => `<button class="role-card ${current === value ? 'selected' : ''}" data-option="character" data-value="${value}" aria-pressed="${current === value}" aria-label="角色：${name}">`
     + `<span class="role-portrait">${avatarMarkup({ ...state.draft.avatar, character: value }, '', { seated: true })}</span><strong>${name}</strong><em>${title}</em><span class="role-blurb">${blurb}</span></button>`;
-  return `<section class="option-group"><div class="option-heading"><h3>选择角色</h3><span>${current ? 'ORIGINAL CAST' : 'PIXEL CUSTOM'}</span></div><div class="role-grid">`
+  return `<section class="option-group"><div class="option-heading"><h3>雨夜常客 · 选择角色</h3><span>${current ? 'RAINY NIGHT' : 'PIXEL CUSTOM'}</span></div><div class="role-grid">`
     + CHARACTERS.map((character, index) => card(index + 1, character.name, character.title, character.blurb)).join('')
     + card(0, '像素自定义', '自己捏', '五官、发型、配饰和穿搭都由你决定。')
     + '</div></section>';

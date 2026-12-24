@@ -1,3 +1,5 @@
+import { createBuffer } from './game-image.mjs';
+
 const COLORS = [
   ['#d54235', '#8e2019'], ['#367ddd', '#1c4a94'], ['#2fa361', '#175b34'],
   ['#efb834', '#a66a1a'], ['#854fbc', '#4f2d77'],
@@ -21,9 +23,7 @@ export function chipStacks(amount) {
 const sprites = new Map();
 function chip(index) {
   if (sprites.has(index)) return sprites.get(index);
-  const sprite = document.createElement('canvas');
-  sprite.width = 29;
-  sprite.height = 17;
+  const sprite = createBuffer(29, 17);
   const ctx = sprite.getContext('2d');
   const [face, edge] = COLORS[index];
   for (let j = -6; j <= 10; j++) {

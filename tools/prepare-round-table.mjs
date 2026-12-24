@@ -1,16 +1,7 @@
 // Bake the same projected circle used by seatLayout into a transparent pixel-art texture.
-import { deflateSync, crc32 } from 'node:zlib';
 import { writeFile } from 'node:fs/promises';
-import { TABLE, ROOM_HEIGHT } from '../public/room-layout.mjs';
-
-function chunk(name, data) {
-  const bytes = Buffer.alloc(data.length + 12);
-  bytes.writeUInt32BE(data.length);
-  bytes.write(name, 4);
-  data.copy(bytes, 8);
-  bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
-  return bytes;
-}
+import { PNG } from 'pngjs';
+import { CHARACTER_PIXEL, TABLE, ROOM_HEIGHT } from '../public/room-layout.mjs';
 
 const wood = ['#170d0c', '#301410', '#512416', '#70351c', '#924923', '#c47538', '#eaa653'];
 const leather = ['#170e10', '#2c1615', '#43201a', '#582d20', '#703a26', '#905031', '#ad704a'];
@@ -51,11 +42,11 @@ function surface(x, y, radius, grain, rim) {
 }
 
 function paintTable({ width, cx, cy, rx, ry, rim }) {
-  const w = width / 2, h = ROOM_HEIGHT / 2;
-  const rows = Buffer.alloc((4 * w + 1) * h);
+  const w = width / CHARACTER_PIXEL, h = ROOM_HEIGHT / CHARACTER_PIXEL;
+  const data = Buffer.alloc(4 * w * h);
   let seed = 317;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = (2 * i + 1 - cx) / rx, y = (2 * j + 1 - cy) / ry;
+    const x = (CHARACTER_PIXEL * (i + .5) - cx) / rx, y = (CHARACTER_PIXEL * (j + .5) - cy) / ry;
     const radius = Math.hypot(x, y);
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const grain = (seed / 4294967296 - 0.5) * 0.62 + ((i + j) % 2 - 0.5) * 0.35;
@@ -64,15 +55,9 @@ function paintTable({ width, cx, cy, rx, ry, rim }) {
     else if (y > 0 && Math.hypot(x, y - 0.095) <= 1) {
       color = sample(wood, 0.6 + 2 * y + grain - Math.cos(radius * 210) * 0.45);
     } else continue;
-    rows.writeUInt32BE(parseInt(color.slice(1) + 'ff', 16), j * (4 * w + 1) + 1 + i * 4);
+    data.writeUInt32BE(parseInt(color.slice(1) + 'ff', 16), (j * w + i) * 4);
   }
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(w);
-  header.writeUInt32BE(h, 4);
-  header.set([8, 6], 8);
-  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
-    chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
-  return png;
+  return PNG.sync.write({ width: w, height: h, data }, { filterType: 0, deflateLevel: 6, deflateStrategy: 0 });
 }
 
 await writeFile(new URL('../public/assets/room/low-table.png', import.meta.url), paintTable(TABLE));

@@ -1,5 +1,6 @@
 import { samplePetPose } from './pet-actors.mjs';
 import { CityLightLayer, sampleCityLight } from './city-lights.mjs';
+import { createBuffer, loadGameImage, readPixels } from './game-image.mjs';
 
 export { sampleCityLight };
 
@@ -69,23 +70,11 @@ export function drawAuthoredSteam(ctx, image, specification, seconds, plumes = [
   ctx.restore();
 }
 
-function createBuffer(width, height) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  return canvas;
-}
-
 function randomSequence(seed) {
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 }
 
-async function loadImage(name) {
-  const image = new Image();
-  image.src = ASSET_ROOT + name;
-  await image.decode();
-  return image;
-}
+const loadImage = name => loadGameImage(ASSET_ROOT + name);
 
 export class UnifiedScene {
   constructor(root, { paused = null, onChange = () => {} } = {}) {
@@ -150,7 +139,7 @@ export class UnifiedScene {
     [this.steam, this.ferry, this.glassMask, this.moonSky, this.moonWater] = await Promise.all([
       loadImage(this.config.steam.image), loadImage(this.config.ferry.image),
       loadImage(this.config.glass.image), loadImage(this.config.moon.sky.image),
-      loadImage(this.config.moon.water.image), this.base.decode(),
+      loadImage(this.config.moon.water.image), loadGameImage(this.base, SCENE_WIDTH, SCENE_HEIGHT),
     ]);
     this.actorTextureBytes = this.textureBytes;
     for (const image of [this.steam, this.ferry, this.glassMask, this.moonSky, this.moonWater]) {
@@ -197,11 +186,7 @@ export class UnifiedScene {
     if (!response.ok) throw new Error('The city light map is unavailable.');
     const blobs = await response.json();
     const glass = this.config.glass.region;
-    const maskCanvas = createBuffer(glass.width, glass.height);
-    const maskContext = maskCanvas.getContext('2d', { willReadFrequently: true });
-    maskContext.drawImage(this.glassMask, 0, 0);
-    const mask = maskContext.getImageData(0, 0, glass.width, glass.height).data;
-    maskCanvas.width = maskCanvas.height = 0;
+    const mask = readPixels(this.glassMask, 0, 0, glass.width, glass.height);
     const isOpen = (x, y) => x >= glass.x && y >= glass.y && x < glass.x + glass.width && y < glass.y + glass.height
       && mask[((y - glass.y) * glass.width + x - glass.x) * 4 + 3] === 255;
     this.lights = new CityLightLayer({ blobs, base: this.base, isOpen, sceneWidth: SCENE_WIDTH, sceneHeight: SCENE_HEIGHT });

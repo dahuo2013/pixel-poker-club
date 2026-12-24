@@ -1,7 +1,7 @@
 from secrets import choice, randbelow
 
 from .catalog import CATALOG, ROLES, SUITS, face, faces
-from .poker import evaluate_hand
+from .poker import hand_name, hand_score, low_rank
 
 
 def career_options(table, p, ultimate):
@@ -60,7 +60,7 @@ def career_options(table, p, ultimate):
         case "reader":
             if ultimate and (turn or river):
                 for other in opponents:
-                    if len(other.exposed) < len(other.cards):
+                    if not other.shown_cards.issuperset(other.cards):
                         add(f"看两张 · {other.name}", other)
             elif not ultimate and (flop or turn or (river and p.path == 1)):
                 for other in opponents:
@@ -90,7 +90,7 @@ def career_options(table, p, ultimate):
                     for i, c in enumerate(p.cards):
                         add(f"邀 {q.name} · 应战亮 {face(c)}", (q, i))
         case "low":
-            ranks = {(c % 13 + 1) % 13 + 1 for c in p.cards}
+            ranks = {low_rank(c) for c in p.cards}
             if ultimate:
                 if len(ranks) != 2 or max(ranks) > 8:
                     return unavailable("需要两张不同的 A–8 低牌")
@@ -128,76 +128,107 @@ def career_options(table, p, ultimate):
     return {"choices": choices, "cost": cost}
 
 
+def _draw(table):
+    # Reserve the burn and the promised board card after an Oracle prediction.
+    return table.deck.pop(-3 if table.predicted else -1)
+
+
+def _choose_card(table, p, title, description, cards, labels, callback):
+    table.ask(title, description, [p], labels, lambda answers: callback(answers[p.id]),
+              seconds=10, preview_cards=cards)
+
+
+def _mirror(table, p, ultimate, locked_slot):
+    extra = _draw(table)
+    if not ultimate:
+        cards = p.cards + [extra]
+
+        def display(i):
+            p.fake = i == 2
+            p.display = "亮牌 " + face(cards[i])
+            p.notes.append("道具牌 · 下注后逼退对手" if p.fake else "真牌 · 争取摊牌赢池")
+            table.announce(p.display, actor=p)
+
+        description = (f"真牌摊牌赢池 +{table.prize(p, 'real')}。假牌逼退全桌 +{table.prize(p, 'fake')}，"
+                       f"下注后有人弃牌、自己留到摊牌 +{table.prize(p, 'pressure')}。仅你知道真假。")
+        labels = [f"{'假' if i == 2 else '真'} · {face(c)}" for i, c in enumerate(cards)]
+        return _choose_card(table, p, "以假乱真", description, cards, labels, display)
+
+    p.locked = True
+    slot = 1 - locked_slot
+    p.shown_cards.discard(p.cards[slot])
+    cards = [p.cards[slot], extra]
+    if randbelow(2):
+        cards.reverse()
+    p.display = "镜 " + " / ".join(map(face, cards))
+    table.announce(p.display, actor=p)
+    if p.path == 0:
+        p.waiting_mirror = slot, cards
+        return
+
+    def keep(i):
+        p.cards[slot] = cards[i]
+        p.notes.append("镜中真牌 " + face(cards[i]))
+
+    _choose_card(table, p, "镜中双生", f"已锁定 {face(p.cards[locked_slot])}。秘密留一张，另一张作废。",
+                 cards, ["保留 " + face(c) for c in cards], keep)
+
+
+def _dealer(table, p, ultimate, slot):
+    p.locked = True
+    if ultimate:
+        p.extras = [_draw(table)]
+        return
+    p.shown_cards.discard(p.cards[slot])
+    if p.path != 1:
+        table.announce("弃掉 " + face(p.cards[slot]), actor=p)
+    if p.path != 0:
+        p.cards[slot] = _draw(table)
+        return
+    cards = [_draw(table), _draw(table)]
+
+    def replace(i):
+        p.cards[slot] = cards[i]
+        p.shown_cards.add(cards[i])
+        table.announce("换入 " + face(cards[i]), actor=p)
+
+    _choose_card(table, p, "精挑细选", "选中的牌将公开。", cards, list(map(face, cards)), replace)
+
+
+def _arena(table, p, ultimate, value, refund):
+    stake = (2 if ultimate else 1) * table.big_blind
+    tier = "arena" if ultimate else "duel"
+
+    def fight(answers):
+        group = [p] + [q for q in table.players if answers.get(q.id)]
+        if len(group) < 2:
+            refund("无人接战")
+            table.announce("无人接战 · 不扣筹码", actor=p)
+            return
+        if not ultimate:
+            p.shown_cards.add(p.cards[value[1]])
+        for q in group:
+            q.debit(stake)
+        table.arena = group, stake, tier
+        table.announce("擂台 " + "、".join(q.name for q in group), actor=p)
+
+    table.ask("酒馆擂台", f"{p.name} 邀你另押 {stake}，胜方另分 {table.prize(p, tier)} 赞助。弃牌退出擂台。",
+              value if ultimate else [value[0]], ["谢绝", f"接受 −{stake}"], fight)
+
+
 def activate(table, p, ultimate, value, refund):
-    def say(message):
-        table.announce(f"{p.name} · {message}")
-
-    def draw():
-        return table.deck.pop(-3 if table.predicted else -1)
-
-    def choose(title, description, options, callback, cards):
-        table.ask(title, description, [p], options, lambda answers: callback(answers[p.id]),
-                  seconds=10, preview_cards=cards)
-
     match p.role:
         case "mirror":
-            extra = draw()
-            if not ultimate:
-                cards = p.cards + [extra]
-
-                def display(i):
-                    p.fake = i == 2
-                    p.display = "亮牌 " + face(cards[i])
-                    p.notes.append("道具牌 · 下注后逼退对手" if p.fake else "真牌 · 争取摊牌赢池")
-                    say(p.display)
-
-                choose("以假乱真", f"真牌摊牌赢池 +{table.prize(p, 'real')}。假牌逼退全桌 +{table.prize(p, 'fake')}，"
-                       f"下注后有人弃牌、自己留到摊牌 +{table.prize(p, 'pressure')}。仅你知道真假。",
-                       [f"{'假' if i == 2 else '真'} · {face(c)}" for i, c in enumerate(cards)], display, cards)
-            else:
-                p.locked = True
-                slot = 1 - value
-                p.exposed.discard(slot)
-                cards = [p.cards[slot], extra]
-                if randbelow(2):
-                    cards.reverse()
-                p.display = "镜 " + " / ".join(map(face, cards))
-                say(p.display)
-                if p.path == 0:
-                    p.waiting_mirror = slot, cards
-                else:
-                    def keep(i):
-                        p.cards[slot] = cards[i]
-                        p.notes.append("镜中真牌 " + face(cards[i]))
-
-                    choose("镜中双生", f"已锁定 {face(p.cards[value])}。秘密留一张，另一张作废。",
-                           ["保留 " + face(c) for c in cards], keep, cards)
+            _mirror(table, p, ultimate, value)
         case "dealer":
-            p.locked = True
-            if ultimate:
-                p.extras = [draw()]
-            else:
-                p.exposed.discard(value)
-                if p.path != 1:
-                    say("弃掉 " + face(p.cards[value]))
-                if p.path == 0:
-                    cards = [draw(), draw()]
-
-                    def replace(i):
-                        p.cards[value] = cards[i]
-                        p.exposed.add(value)
-                        say("换入 " + face(cards[i]))
-
-                    choose("精挑细选", "选中的牌将公开。", list(map(face, cards)), replace, cards)
-                else:
-                    p.cards[value] = draw()
+            _dealer(table, p, ultimate, value)
         case "twin":
             p.locked = True
+            pair = [_draw(table), _draw(table)]
             if ultimate:
-                p.extras = [draw(), draw()]
+                p.extras = pair
             else:
-                p.cards = [draw(), draw()]
-                p.exposed.clear()
+                p.cards = pair
         case "alchemy":
             slot, suit = value
             deck = table.deck[:-2] if table.predicted else table.deck
@@ -208,9 +239,9 @@ def activate(table, p, ultimate, value, refund):
             p.locked = ultimate
             card = choice(possible)
             table.deck.remove(card)
-            say(f"{face(p.cards[slot])} → {face(card)}")
+            table.announce(f"{face(p.cards[slot])} → {face(card)}", actor=p)
             p.cards[slot] = card
-            p.exposed.add(slot)
+            p.shown_cards.add(card)
         case "reader":
             other = value
             if ultimate:
@@ -219,11 +250,11 @@ def activate(table, p, ultimate, value, refund):
                 other.notes.append(f"{p.name} 看了你的两张底牌")
             else:
                 board = table.visible_board
-                hand = evaluate_hand(other.cards + board)
-                note = f"{other.name} 当前牌型：{hand.name}"
+                score = hand_score(other.cards + board)
+                note = f"{other.name} 当前牌型：{hand_name(score)}"
                 if p.path == 0:
-                    mine = evaluate_hand(p.cards + board).score
-                    note += " · " + ("你领先" if mine > hand.score else "你落后" if mine < hand.score else "暂时平手")
+                    mine = hand_score(p.cards + board)
+                    note += " · " + ("你领先" if mine > score else "你落后" if mine < score else "暂时平手")
                 p.notes.append(note)
                 if p.path != 1:
                     other.notes.append(f"{p.name} 查了你的当前牌型")
@@ -244,29 +275,12 @@ def activate(table, p, ultimate, value, refund):
                 table.after_check = p
                 table.act(p.id, "check")
         case "boxer":
-            stake = (2 if ultimate else 1) * table.big_blind
-            tier = "arena" if ultimate else "duel"
-
-            def fight(answers):
-                group = [p] + [q for q in table.players if answers.get(q.id)]
-                if len(group) < 2:
-                    refund("无人接战")
-                    say("无人接战 · 不扣筹码")
-                    return
-                if not ultimate:
-                    p.exposed.add(value[1])
-                for q in group:
-                    q.debit(stake)
-                table.arena = group, stake, tier
-                say("擂台 " + "、".join(q.name for q in group))
-
-            table.ask("酒馆擂台", f"{p.name} 邀你另押 {stake}，胜方另分 {table.prize(p, tier)} 赞助。弃牌退出擂台。",
-                      value if ultimate else [value[0]], ["谢绝", f"接受 −{stake}"], fight)
+            _arena(table, p, ultimate, value, refund)
         case "low":
             if ultimate:
                 table.low = p.locked = True
             else:
-                p.exposed.add(value)
+                p.shown_cards.add(p.cards[value])
                 p.small_cards = p.cards.copy()
         case "storm":
             suit, high = value
@@ -274,11 +288,11 @@ def activate(table, p, ultimate, value, refund):
                 table.flash = True
                 if suit is not None:
                     p.guess = "flash", lambda c: c // 13 == suit
-                    say(f"双雷 {SUITS[suit]} · 两张中一张即奖")
+                    table.announce(f"双雷 {SUITS[suit]} · 两张中一张即奖", actor=p)
             elif p.path == 0:
                 p.guess = "color", lambda c: (c // 13 in (1, 2)) == (suit == 0)
-                say("押 " + "红黑"[suit])
+                table.announce("押 " + "红黑"[suit], actor=p)
             else:
                 p.guess = ("exact" if high is not None else "suit"), lambda c: c // 13 == suit and (
                     high is None or high == (c % 13 >= 6))
-                say("押 " + SUITS[suit] + ("" if high is None else "大" if high else "小"))
+                table.announce("押 " + SUITS[suit] + ("" if high is None else "大" if high else "小"), actor=p)

@@ -64,10 +64,10 @@
 .scene-secondary-actions button > span { color: #977d58; margin-left: 6px; }
 .cafe-join { margin-top: 15px; padding: 13px; border: 1px solid #b2986d40; background: #17191cf2; border-radius: 4px; box-shadow: 0 7px 20px #0002; }
 .cafe-join > label { display: block; margin-bottom: 10px; font-size: 10px; color: #bfae93; }
-.cafe-join .join-form { min-width: 0; }
-.cafe-join .join-form input { background: #0f1419; border-color: #6b5b414d; font-size: 11px; letter-spacing: 2px; }
+.cafe-join .join-form { display: flex; gap: 7px; }
+.cafe-join .join-form input { width: 100%; padding: 9px 10px; background: #0f1419; border-color: #6b5b414d; font: 11px var(--mono); letter-spacing: 2px; }
 .cafe-join .join-form input:focus { border-color: #c4a572; box-shadow: 0 0 0 2px #c4a57218; }
-.cafe-join .join-form .button { background: #675437; color: #f0dbb3; border-color: #ac8d5866; }
+.cafe-join .join-form .button { font-weight: 500; background: #675437; color: #f0dbb3; border-color: #ac8d5866; }
 .scene-player { display: flex; align-items: center; text-align: left; width: 100%; gap: 11px; margin-top: 22px; border-top: 1px solid #aa93623d; padding: 17px 0 0; color: #c1b399; }
 .scene-player:hover .scene-player-arrow { color: #f1d6a6; transform: translateX(3px); }
 .scene-player-avatar { width: 41px; height: 41px; align-self: flex-end; background: #332c2140; border-bottom: 1px solid #93794d66; }

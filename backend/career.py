@@ -7,7 +7,7 @@ from secrets import choice, randbelow
 from . import career_events
 from .career_skills import activate, career_options
 from .catalog import CATALOG, EVENTS, ROLES, GameError, career_role, face, faces, now_ms
-from .poker import evaluate_hand
+from .poker import hand_score, low_rank
 from .table import Player, PokerTable
 
 
@@ -25,7 +25,8 @@ class CareerPlayer(Player):
     prize_left: int = 0
     prize_won: int = 0
     notes: list[str] = field(default_factory=list)
-    exposed: set[int] = field(default_factory=set)
+    # Visibility follows the physical card, not its slot after a redraw or third-card choice.
+    shown_cards: set[int] = field(default_factory=set)
     extras: list[int] = field(default_factory=list)
     display: str | None = None
     effect: dict | None = None
@@ -40,7 +41,7 @@ class CareerPlayer(Player):
 
     def prepare(self):
         self.notes = []
-        self.exposed = set()
+        self.shown_cards.clear()
         self.extras = []
         self.display = self.effect = self.waiting_mirror = self.guess = self.small_cards = None
         self.fake = self.hit = None
@@ -102,10 +103,14 @@ class CareerTable(PokerTable):
     def fork(self):
         return self.insured is not None
 
-    def add_player(self, *args, role=None, **kwargs):
+    def add_player(self, pid, name="", avatar=None, *, is_bot=False, seat=None, role=None):
         if self.hand_no or self.question:
             raise GameError("本场职业已锁定，请等下一场。")
-        p = super().add_player(*args, **kwargs)
+        if is_bot:
+            index = sum(p.is_bot for p in self.players)
+            name = f"牌客{index + 1:02d}"
+            avatar = {"character": 1 + index % (CATALOG["AVATAR_LIMITS"]["character"] - 1)}
+        p = super().add_player(pid, name, avatar, is_bot=is_bot, seat=seat)
         role = career_role(role)
         if role:
             p.role = role
@@ -120,7 +125,9 @@ class CareerTable(PokerTable):
         super().rebuy(pid)
         self.player(pid).buy_in += self.starting_stack
 
-    def announce(self, text):
+    def announce(self, text, *, actor=None):
+        if actor is not None:
+            text = f"{actor.name} · {text}"
         self.record(text, "skill")
         self.notices.append(text)
 
@@ -249,7 +256,7 @@ class CareerTable(PokerTable):
             p.discount = False
             p.cooldown = self.hand_no + 1
         p.effect = {"text": name, "until": now_ms() + 4500}
-        self.announce(f"{p.name} · {name}")
+        self.announce(name, actor=p)
 
     def use_skill(self, pid, data):
         p = self.player(pid)
@@ -275,8 +282,9 @@ class CareerTable(PokerTable):
         view["hiddenRiver"] = len(self.visible_board) < len(self.board)
         for item, p in zip(view["players"], self.players):
             item.update(role=p.role if self.hand_no or pid == p.id else None, effect=p.effect, display=p.display)
-            for i in p.exposed:
-                item["cards"][i] = p.cards[i]
+            for i, card in enumerate(p.cards):
+                if card in p.shown_cards:
+                    item["cards"][i] = card
         skills = []
         for ultimate in (False, True):
             option = self.options(me, ultimate)
@@ -323,6 +331,11 @@ class CareerTable(PokerTable):
     def progress(self, after, preferred=None):
         if not self.opened and self.phase == "preflop":
             self.opened = True
+            # A first-hand vote can precede the deal. Until now even the ranking must hide roles.
+            if self.hand_no == 1:
+                for p in self.players:
+                    if p.is_bot:
+                        p.name = ROLES[p.role]["characterName"]
             career_events.opening_cards(self, [p for p in self.players if p.live])
         if (self.after_check and not self.pending and not self.current_bet
                 and self.after_check.live and not self.after_check.all_in):
@@ -394,16 +407,12 @@ class CareerTable(PokerTable):
                 if p.waiting_mirror:
                     slot, cards = p.waiting_mirror
                     p.cards[slot] = cards[index]
-                    p.exposed.add(slot)
+                    p.shown_cards.add(cards[index])
                     p.waiting_mirror = None
                     self.announce(f"{p.name} 留下 {face(p.cards[slot])}")
                 else:
                     if index:
-                        # A public challenge reveals a card, not its slot. The third-card
-                        # choice can move or discard that card without exposing a new one.
-                        shown = {p.cards[i] for i in p.exposed}
                         p.cards = p.extras if len(p.extras) == 2 else [p.cards[index - 1], p.extras[0]]
-                        p.exposed = {i for i, card in enumerate(p.cards) if card in shown}
                     p.extras = []
             if street == "flop" and self.event == "auction":
                 career_events.auction(self, players)
@@ -440,7 +449,7 @@ class CareerTable(PokerTable):
             share_chips(group, total)
             return
         if len(fighters) > 1:
-            scores = {p: evaluate_hand(p.cards + self.board).score for p in fighters}
+            scores = {p: hand_score(p.cards + self.board) for p in fighters}
             best = max(scores.values())
             fighters = [p for p in fighters if scores[p] == best]
         share_chips(fighters, total)
@@ -458,7 +467,7 @@ class CareerTable(PokerTable):
             self.pay_prize(p, "real", "真牌诱敌")
         elif p.small_cards == p.cards:
             if won:
-                both_low = all((card % 13 + 1) % 13 + 1 <= 8 for card in p.cards)
+                both_low = all(low_rank(card) <= 8 for card in p.cards)
                 self.pay_prize(p, "both" if both_low else "single", "小牌求生")
             elif showdown:
                 self.pay_prize(p, "consolation", "小牌保底", loss=p.total_bet)

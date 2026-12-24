@@ -1,18 +1,10 @@
-const root = '/assets/room/';
-const { round, PI } = Math;
-export const cycle = PI * 2;
+import { loadGameImage } from '../game-image.mjs';
 
-export async function texture(name) {
-  const image = new Image();
-  image.src = `${root}${name}.png`;
-  await image.decode();
-  return image;
-}
+export { pixelRect as dot } from '../game-image.mjs';
+export const cycle = Math.PI * 2;
 
-// All positions are in the same 640-pixel-wide space as the felt texture.
-export function dot(ctx, color, x, y, width = 1, height = 1) {
-  ctx.fillStyle = color;
-  ctx.fillRect(round(x), round(y), width, height);
+export function texture(name, width = 640, height = 270) {
+  return loadGameImage(`/assets/room/${name}.png`, width, height);
 }
 
 export function glow(ctx, x, y, radius, color, intensity) {

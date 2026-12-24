@@ -28,9 +28,15 @@ Open **http://localhost:3100**. Only the last command is necessary on subsequent
 | 单人练习 | Start immediately with four bots. On a phone, turn to landscape to start. Rotating back to portrait does not pause an active game. |
 | 创建好友房 / 输入房间码 | Create a friend room or enter a six-character code. Two eligible players are enough to start. |
 | ＋ 机器人 / 10 | The host can add one bot or fill empty seats. Mid-hand arrivals wait for the next deal. |
-| 捏脸工坊 | Choose one of eight café regulars or customize a pixel avatar. Three saved looks are stored locally. Appearance does not affect play. |
+| 捏脸工坊 | Choose one of nine Rainy Café regulars or customize a pixel avatar. New players start as 小雨. Three saved looks are stored locally and retain their slot numbers. Appearance does not affect play. |
 | 调额 / 免费补满筹码 | Adjust the raise-to total using a slider, number or preset. Refill an empty stack between hands. |
 | 聊天 · 动态 / ♪ | Open chat or the action log, send reactions, or enable sound. |
+
+**Rainy Café starters:** the classic cast is 小雨, 阿哲, 岑青, 祁越, 唐梨, 程铎, 罗伊, 乔蓝 and GTO, whose black hood stays up and face hidden. Visit `/casting.html#A` and select **九人赢输动作** for [all nine idle, win and loss poses](public/assets/characters/regulars/reactions.png), or **同桌预览** to pick a winner. B Weekend on the Bay, C Midnight Jazz and D City Streetwear remain [review options](public/assets/characters/regulars/lineup.png). Mixing them only changes the URL.
+
+Classic and career winners share a crown, flying coins and fireworks. Every paid seat celebrates in a split pot. Your classic reaction appears at the upper left. At a full table the seats use depths **1, 2, 3, 4, 5, 4, 3, 2, 1** from left to right. Nearer bodies, forearms and effects may overlap farther guests, but cards, chips and controls stay on top.
+
+**Eight-guest archive:** [original seated portraits and four earlier sets](public/archive/casting-v29.html) can be mixed offline. Eight-letter picks such as `/casting.html#ACAAAAAA` still open the earlier cast.
 
 Use **F** to fold, **C** to check/call, **R** to raise and **A** to go all-in when legal. `D` marks the dealer. Classic decisions default to 20 seconds, then check if possible, otherwise fold.
 
@@ -66,9 +72,15 @@ The reference equity deals disjoint random holdings to all live opponents on a c
 
 Choose **职业娱乐局**, a career, then **入座练习** for practice or **创建好友房** for friends. Use **换职业** at the bottom right of the lobby to switch before play starts. Reconnecting is allowed after seats lock.
 
-**Preview the cast:** append `#careers` to the home URL. Select a portrait and replay or pause **待机 / 绝活 / 大招 / 赢牌 / 输牌** (idle, basic, ultimate, win, loss). Previews do not join a table or spend inspiration. [Watch all ten careers together](art-previews/v22-careers/cast.webp).
+**Preview the cast:** append `#careers` to the home URL. Select a portrait and replay or pause **待机 / 绝活 / 大招 / 赢牌 / 输牌** (idle, basic, ultimate, win, loss). Previews do not join a table or spend inspiration. [Mirror Fox in action](art-previews/v23-illusionist/mirror-motion.webp) · [Reader: Feidie’s four poses](art-previews/v25-reader/reader.png) · [Mosswood Witch and Berry Courier poses](art-previews/v27-careers/poses.png) · [Ten seats and four scenes on mobile](art-previews/v23-illusionist/mobile-scenes.webp).
 
-Your character appears on your career badge. Opponents' costumes are revealed at the first deal. Skills get a close-up, or a portrait inside the choice dialog when a decision is required. All pot winners celebrate, including split pots; seats sitting out do not react. Career costumes never overwrite saved looks or replace the classic and training cast.
+**Career skin archive:** the [eight-career picker](public/archive/casting-v28.html) preserves the [64-design contact sheet](public/assets/characters/casting/lineup.png), the original portraits, full sets, mixed table previews and copy controls. Open the local HTML file or visit `/archive/casting-v28.html`. Old links such as `/casting.html#Q3` still open the archived selection.
+
+**Archived picker:** the [Alchemist and Underdog page](public/archive/casting-v26.html#L8-N2) preserves all 16 designs, the earlier portraits and the table. It also works offline. Old links such as `/casting.html#L8-N2` open the archived pairing independently of the live L3 and N2.
+
+Each of the ten careers has a distinct character name. Human players keep their nicknames. Career bots have neutral, numbered labels in the lobby and pre-deal votes, then use character names at the table and in the standings from the first deal.
+
+Your character appears on your career badge. Opponents' costumes are revealed at the first deal. Skills get a close-up, or a portrait inside the choice dialog when a decision is required. All pot winners celebrate, including split pots; seats sitting out do not react. Career costumes never overwrite saved looks or replace the classic and training cast. If the main atlas fails to load, the game tries a compact copy. If both fail, select **重试职业造型** to retry without leaving the room.
 
 - Start with 2 inspiration, capped at 4. A played hand without a cast restores 1. Cast at most once per hand. Basics cost 1–2 and skip the following hand; ultimates cost 4 and are once per match. Practice can preview full energy or a first-hand event.
 - Strong redraws, predictions or reading both hole cards can restrict raising. Declined challenges and failed crafting refund the cost, not another attempt.
@@ -93,6 +105,8 @@ Your character appears on your career badge. Opponents' costumes are revealed at
 ### Scenes
 
 The home café has rain, a moving ferry, animated windows and five pets. **暂停动效** pauses motion; **沉浸欣赏** hides the menu and **Esc** restores it. At the table choose **场景 ▾** beside the room code. The preference is local, and pausing visuals never pauses the game clock.
+
+If an animation layer still fails to load after a retry, the game uses a still of the selected scene. Select the same scene again to retry the animation without leaving the table.
 
 The two Seattle cafés share a panoramic window. Night adds raindrops and city lights; daylight reveals the mountain, gulls and sunlit water. The cats and dogs breathe, wake, yawn, groom or bark. Las Vegas has casino visitors and a waiter; Chengdu has mahjong players and a tea server. Background characters are not seats. [Four-scene animated preview](art-previews/v21-backdrops/scenes.webp).
 
@@ -125,7 +139,7 @@ flowchart TD
   Data -->|catalog.py| Career
 ```
 
-`rooms.py` determines where a session belongs, `game_room.py` handles one room's commands, and `turns.py` decides what happens when a deadline fires. Settlement stays in the engine. `unified-scene.mjs` owns the single home/table animation clock. See [AGENTS.md](AGENTS.md) for change paths and invariants, the [review](docs/engineering-review.md#english) for fixes and limits, and the [Chinese development walkthrough](开发导览.md) for the project's design history.
+`rooms.py` manages membership, `game_room.py` handles commands, and `turns.py` handles deadlines. `table.py` owns betting. The table, bots and coaching share `hand_score` in `poker.py`; only settlement needs `evaluate_hand` to select the winning five. `strategy.py` estimates equity, never payouts. `unified-scene.mjs` owns the single home/table animation clock. See [AGENTS.md](AGENTS.md) for change paths and invariants, the [review](docs/engineering-review.md#english) for fixes and limits, and the [Chinese development walkthrough](开发导览.md) for the project's design history.
 
 ## Development
 
@@ -163,19 +177,21 @@ node .\tools\code-map.mjs --check
 
 | Location | Purpose |
 |---|---|
-| `art-source` | Original paintings and historical references. `v04-unified` supplies home layers; `v13-mockup-style` and `v16-close-table` supply character and seated artwork. |
+| `art-source` | Original paintings and historical references. `v04-unified` supplies home layers, `v13-mockup-style` supplies court cards, and `v29-regulars`, `v30-regulars` and `v31-rain` supply the classic cast. |
 | `public\assets\v06` | Home painting, masked poses, glass, moon, steam, lights, ferry and coordinates on a 1280×720 grid. |
-| `public\assets\room` | Four 640×270 backgrounds, Seattle pet atlases, glass mask, ferry and thumbnails, `room-guests.png` and the transparent `low-table.png`. |
-| `public\assets\characters` | Regular cast and court cards (`characters.png`), seated poses (`seated.png`), metadata and the on-demand career atlas (`careers.png`). |
+| `public\assets\room` | Four 640×270 backgrounds and their 320×135 thumbnails, Seattle pet atlases, glass mask, ferry, `room-guests.png` and the transparent `low-table.png`. |
+| `public\assets\characters` | Rainy Café poses (`regulars\reactions.png`), court cards (`courts.png`), career atlas (`careers.png`), compact fallbacks and historical sources. |
 | `public\fonts` | Fusion Pixel, Simplified Chinese 12 px. Keep the SIL OFL 1.1 license and accompanying notices. |
 | `art-previews` / `test-results` | Persistent previews versus disposable Playwright output. The game loads neither videos nor full-screen frame sequences. |
 
 On Windows, `.\tools\prepare-unified-scene.ps1` builds home assets, `node tools\inspect-scene.mjs` exports diagnostics and `node tools\capture-scene.mjs` records the home animation. `prepare-pet-assets.ps1` is the historical pipeline, not the current one.
 
-After changing `TABLE` in `public\room-layout.mjs`, run `node tools\prepare-round-table.mjs`. `.\tools\prepare-characters.ps1` and `node tools\prepare-seated-cast.mjs` rebuild character atlases. Keep cast order and `AVATAR_LIMITS.character` consistent with `public\model.mjs` and `shared\catalog.json`. `node tools\preview-table.mjs` captures fixed hands; `node tools\capture-room.mjs` captures live play against a running server.
+After changing `TABLE` in `public\room-layout.mjs`, run `node tools\prepare-round-table.mjs`. `npm ci` installs `pngjs` for offline encoding only; neither the browser nor the Python service needs it. Playwright and art tools share browser selection in `tools\browser.mjs`. `.\tools\prepare-characters.ps1` and `node tools\prepare-seated-cast.mjs` rebuild the historical v13 and v16 sheets. `node tools\preview-table.mjs` captures fixed hands; `node tools\capture-room.mjs` captures live play against a running server.
 
-To rebuild the career atlas from `art-source\v22-careers`, run `python tools\prepare-career-cast.py` with Pillow and NumPy (offline only). Cells are 152×128. Columns follow `CAST` in `public\career-art.mjs`; rows are idle, cast, win and loss. Basics and ultimates share the cast pose but differ in motion, timing and effects. `career-ui.mjs` owns the picker and badge, `career-scene.mjs` binds public events to the shared clock, and `career-art.mjs` draws the poses and effects.
+To rebuild both career atlases, run `python tools\prepare-career-cast.py` with Pillow and NumPy (offline only). Starting from `art-source\v22-careers`, it applies Mirror Fox (`v23-illusionist`), Feidie (`v25-reader`), Mosswood Witch and Berry Courier (`v27-careers`). Cells are 152×128 or 76×64. Columns follow `CAST` in `public\career-art.mjs`; rows are idle, cast, win and loss. Basics and ultimates share the cast pose but differ in motion, timing and effects. `career-ui.mjs` owns the picker and badge, `career-scene.mjs` binds public events to the shared clock, and `career-art.mjs` draws the poses and effects.
+
+`python tools\prepare-casting.py --regulars` builds the four review sets, the live `regulars\reactions.png` atlas and a half-size fallback from `v29-regulars`, `v30-regulars` and `v31-rain`. Columns follow `CHARACTERS` in `shared\catalog.json`; rows are idle, win and loss. `avatar.character` is the one-based column, with 0 reserved for custom avatars. The same command extracts J/Q/K from v13 into `courts.png` so the browser need not load the old cast. Use `--v29` for the archived eight-guest sets or no flag for the archived v28 career sheets.
 
 ## What persists
 
-The browser's `localStorage` holds appearance, saved looks, AI level, backdrop and motion settings. Each tab keeps its seat identity in `sessionStorage`; do not share browser storage. Disconnecting reserves the seat for reconnection. Explicit departure forfeits the current hand; the seat is released after settlement. Changing rooms clears local drafts and raise edits. The server holds rooms, chat, chips and reviews in memory. This demo has no accounts, cloud saves, voice, public matchmaking or payments.
+The browser's `localStorage` holds appearance, saved looks, AI level, backdrop and motion settings. Each tab keeps its seat identity in `sessionStorage`; do not share browser storage. Disconnecting reserves the seat for reconnection. Explicit departure forfeits the current hand; the seat is released after settlement. The last human leaving explicitly closes the room immediately unless someone still holds an offline seat. Same-turn updates preserve raise edits. Changing rooms clears local drafts and raise edits. The server holds rooms, chat, chips and reviews in memory. This demo has no accounts, cloud saves, voice, public matchmaking or payments.

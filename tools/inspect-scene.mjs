@@ -1,18 +1,13 @@
-import { chromium } from '@playwright/test';
-import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { launchBrowser } from './browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'art-previews', 'v08-bright-calm-lights', 'analysis');
-const executablePath = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-].find(candidate => existsSync(candidate));
 await mkdir(output, { recursive: true });
 
-const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await page.goto(process.argv[2] || 'http://localhost:3100/');
@@ -58,7 +53,7 @@ try {
       let time = 0;
       while (true) {
         const pose = samplePetPose(id, time);
-        if (pose.state === 'sleep' && pose.lift === Math.max(...[0, 1, 2].filter(value => value <= (id === 'labradoodle' ? 2 : 1)))) break;
+        if (pose.state === 'sleep' && pose.lift === (id === 'labradoodle' ? 2 : 1)) break;
         time += 1 / 8;
       }
       const { x, y, width, height } = actor.region;

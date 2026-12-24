@@ -19,18 +19,8 @@ export const COLORS = {
   outfit: ['#df8a49', '#4baca6', '#d77f9d', '#7c83bc', '#d5c7a6', '#466082', '#784a64', '#3b4655'],
 };
 
-// Original café regulars drawn to match the rainy-night café. avatar.character stores index + 1;
-// 0 keeps the custom pixel avatar. The order must match tools/prepare-characters.ps1.
-export const CHARACTERS = Object.freeze([
-  Object.freeze({ id: 'photographer', name: '小雨', title: '街头摄影师', blurb: '刚从雨里进来，相机还挂在胸前。' }),
-  Object.freeze({ id: 'barista', name: '阿哲', title: '咖啡师', blurb: '店里的咖啡师，下班后的第一杯拿铁留给牌桌。' }),
-  Object.freeze({ id: 'captain', name: '老海', title: '退休渡轮船长', blurb: '开了三十年渡轮，窗外那条航线他闭着眼都认得。' }),
-  Object.freeze({ id: 'nurse', name: '林夏', title: '夜班护士', blurb: '下了夜班顺路来坐坐，打牌比谁都冷静。' }),
-  Object.freeze({ id: 'musician', name: '奥蒂斯', title: '独立乐手', blurb: '吉他背在身后，赢了会哼两句。' }),
-  Object.freeze({ id: 'bookseller', name: '玛格丽特', title: '旧书店老板', blurb: '隔壁旧书店的主人，记牌比记书名还准。' }),
-  Object.freeze({ id: 'cardplayer', name: '老K', title: '雨夜牌客', blurb: '风衣还湿着，指间总在转一枚铜筹码。' }),
-  Object.freeze({ id: 'student', name: '普丽娅', title: '熬夜大学生', blurb: '写代码写到打烊，拿到好牌藏不住笑。' }),
-]);
+// Saved character 0 is custom; 1–9 follow the rainy-night atlas columns.
+export const CHARACTERS = Object.freeze(catalog.CHARACTERS.map(Object.freeze));
 
 export function sanitizeAvatar(value) {
   const result = {};

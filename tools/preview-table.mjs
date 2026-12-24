@@ -1,16 +1,11 @@
-import { chromium } from '@playwright/test';
-import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { CHARACTERS, DEFAULT_AVATAR } from '../public/model.mjs';
+import { launchBrowser } from './browser.mjs';
 
 const output = new URL('../art-previews/v18-wrist-stacks/', import.meta.url);
 await mkdir(output, { recursive: true });
-const executablePath = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-].find(path => existsSync(path));
-const browser = await chromium.launch({ executablePath });
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.setDefaultTimeout(6000);
@@ -18,9 +13,9 @@ try {
   let publish;
   await page.routeWebSocket('**/*', socket => {
     publish = (count, showdown = false) => {
-      const players = [1, 6, 1, 3, 2, 7, 4, 5, 8, 3].slice(0, count).map((character, seat) => ({
-        id: `p${seat}`, seat, name: seat === 0 ? '像素旅人' : seat === 9 ? '老海的徒弟' : CHARACTERS[character - 1].name,
-        avatar: { ...DEFAULT_AVATAR, character }, chips: 1000 + 175 * seat, inHand: true,
+      const players = Array.from({ length: count }, (_, seat) => ({
+        id: `p${seat}`, seat, name: seat === 0 ? '像素旅人' : CHARACTERS[seat - 1].name,
+        avatar: { ...DEFAULT_AVATAR, character: seat || DEFAULT_AVATAR.character }, chips: 1000 + 175 * seat, inHand: true,
         connected: true, isBot: seat !== 0, bet: [0, 0, 0, 250, 250][seat] || 0,
         cards: !seat ? [51, 50] : showdown && seat !== 1 ? [seat + 11, seat + 28] : [null, null],
         lastAction: seat && { type: ['call', 'fold', 'check', 'raise'][seat % 4], amount: seat === 3 ? 250 : 0 },

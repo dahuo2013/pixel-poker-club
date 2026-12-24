@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from .poker import draw_hint, evaluate_hand
+from .poker import ROYAL_FLUSH, draw_hint, hand_name, hand_score
 from .strategy import BTN, CO, HJ, OPEN, PREMIUM, RERAISE_LATE, UTG, equity_vs_random, hand_code
 
 OPEN_TIPS = {
@@ -94,7 +94,7 @@ def postflop_plan(spot, equity, required, draw, surface):
     multi = spot["opponents"] > 1
     last = spot["inPosition"]
     cost, pot = spot["call"], spot["pot"]
-    if len(spot["board"]) == 5 and evaluate_hand(spot["board"]).score == (8, 14):
+    if len(spot["board"]) == 5 and hand_score(spot["board"]) == ROYAL_FLUSH:
         return ["call" if cost else "check"], None, "公共牌已是皇家同花顺，所有在局者平分底池。不要弃掉你的一份。"
     value = equity >= 0.75
     if cost:
@@ -156,7 +156,7 @@ def review_action(spot):
         tip += " 已有人全下，即使其余人都弃牌，也仍要摊牌争夺主池。"
     return {
         **spot, "texture": surface, "equity": round(equity * 100, 1), "samples": samples,
-        "made": evaluate_hand(hole + board).name if board else hand_code(hole),
+        "made": hand_name(hand_score(hole + board)) if board else hand_code(hole),
         "required": round(required * 100, 1) if cost else None, "draw": draw,
         "suggestions": actions, "sizing": sizing, "tip": tip, "status": status,
         "openingRange": sorted(OPEN[spot["position"]]) if opening else None,

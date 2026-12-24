@@ -5,8 +5,9 @@ from secrets import randbelow
 from .bots import basic_bot_action
 from .catalog import GameError
 from .coach_advice import decision_hint, preflop_plan, review_action
-from .poker import draw_hint, evaluate_hand
+from .poker import draw_hint, hand_score
 from .seats import POSITIONS, hand_positions, order_after
+from .strategy import betting_line
 from .table import PokerTable
 
 
@@ -42,25 +43,15 @@ class CoachTable(PokerTable):
     def snapshot(self, p, legal):
         """Freeze public action history and this seat's cards before act() advances the board."""
         opponents = [q for q in self.players if q is not p and q.live]
-        line = [(self.positions[pid], action, chips) for street, pid, action, chips in self.hand_actions
-                if street == self.phase]
-        preflop = [self.positions[pid] for street, pid, action, _ in self.hand_actions
-                   if street == "preflop" and action == "raise"]
-        raises = [i for i, (_, action, _) in enumerate(line) if action == "raise"]
-        last = raises[-1] if raises else -1
-        behind = [q for q in opponents if q.id in self.pending]
-
         order = order_after(self.dealer_seat)
-
         return {
+            **betting_line(self.hand_actions, self.phase, self.positions),
             "street": self.phase, "hole": p.cards.copy(), "board": self.board.copy(),
-            "position": self.positions[p.id], "opponents": len(opponents), "behind": len(behind),
+            "position": self.positions[p.id], "opponents": len(opponents),
+            "behind": sum(q.id in self.pending for q in opponents),
             "activePositions": [self.positions[q.id] for q in sorted(opponents, key=order)],
             "inPosition": all(order(q) < order(p) for q in opponents if not q.all_in),
             "allInOpponents": sum(q.all_in for q in opponents),
-            "raises": len(raises), "raiser": line[last][0] if raises else None,
-            "callers": sum(a == "call" for _, a, _ in line[last + 1:]),
-            "preflopRaiser": preflop[-1] if preflop else None, "line": line,
             "pot": self.pot, "call": legal["callAmount"], "stack": p.chips, "bet": p.bet, "bb": self.big_blind,
             "effective": min(p.chips, max(q.chips + q.bet for q in opponents) - p.bet),
             "minRaiseTo": legal["minRaiseTo"] if legal["canRaise"] else None,
@@ -70,8 +61,8 @@ class CoachTable(PokerTable):
     def bot_action(self):
         p = self.player(self.to_act)
         legal = self.legal_actions(p.id)
-        spot = self.snapshot(p, legal)
         if self.phase == "preflop":
+            spot = self.snapshot(p, legal)
             actions, size, _ = preflop_plan(spot)
             if len(actions) > 1 and randbelow(4) == 0:
                 action = actions[1]
@@ -87,8 +78,8 @@ class CoachTable(PokerTable):
                 action = "call"
             return action, None
         action, amount = basic_bot_action(self)
-        if spot["opponents"] >= 2:
-            category = evaluate_hand(p.cards + self.board).score[0]
+        if sum(q.live for q in self.players) >= 3:
+            category = hand_score(p.cards + self.board)[0]
             if category < 2 and not draw_hint(p.cards, self.board):
                 if legal["callAmount"] > self.pot * 0.25 and (not category or randbelow(2)):
                     return "fold", None

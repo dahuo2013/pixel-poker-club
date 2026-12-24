@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { CHARACTERS, DEFAULT_AVATAR } from '../public/model.mjs';
+import { CELL } from '../public/actor-art.mjs';
 import { FELT_MARGIN } from '../public/room-layout.mjs';
 
 async function fullTable(page, count) {
   // Keep all bets, the five community cards and both sprite types visible at once.
   const players = Array.from({ length: count }, (_, seat) => ({
-    id: `p${seat}`, seat, name: CHARACTERS[seat % 8].name,
-    avatar: { ...DEFAULT_AVATAR, character: seat === 6 ? 0 : seat % 8 + 1 },
+    id: `p${seat}`, seat, name: seat ? CHARACTERS[seat - 1].name : '玩家',
+    avatar: { ...DEFAULT_AVATAR, character: seat === 6 ? 0 : seat || 1 },
     chips: 1000, bet: 120, totalBet: 120, payments: [], cards: seat ? [null, null] : [12, 11],
     inHand: true, connected: true, isBot: seat !== 0, lastAction: { type: 'call', amount: 120 },
   }));
@@ -33,6 +34,92 @@ async function fullTable(page, count) {
   await page.evaluate(() => document.fonts.ready);
   return { players, publish };
 }
+
+test('checking on the right rail keeps full brightness; only folded figures and hands dim', async ({ page }) => {
+  const { players, publish } = await fullTable(page, 5);
+  Object.assign(players[2], { folded: true, lastAction: { type: 'fold' } });
+  players[4].lastAction = { type: 'check' };
+  publish();
+  await expect(page.locator('.room-seat[data-seat="4"] .tag-action')).toHaveText('[过牌]');
+  const brightness = selector => page.locator(selector).evaluateAll(nodes => nodes.map(node =>
+    Number(getComputedStyle(node).filter.match(/brightness\(([\d.]+)\)/)?.[1] ?? 1)));
+  for (const id of ['las-vegas', 'seattle-sun']) {
+    await page.getByRole('button', { name: '切换牌桌背景' }).click();
+    await page.locator(`[data-backdrop-choice="${id}"]`).click();
+    await expect(page.locator('.room-stage')).toHaveAttribute('data-backdrop', id);
+    const live = await brightness('.room-figure:not(.folded), .resting-arms:not(.folded)');
+    const folded = await brightness('.room-figure.folded, .resting-arms.folded');
+    expect(live).toHaveLength(6);
+    expect(folded).toHaveLength(2);
+    expect(new Set(live).size).toBe(1);
+    expect(Math.min(...live)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...folded)).toBeLessThan(1);
+  }
+});
+
+test('rainy-night seats and wrists share five depth layers; split winners celebrate once', async ({ page }) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(new Date(start));
+  const { players, publish } = await fullTable(page, 10);
+  const layers = selector => page.locator(selector).evaluateAll(nodes => nodes.map(node =>
+    Number(getComputedStyle(node).zIndex)));
+  const bodies = await layers('.room-figure');
+  expect(bodies).toEqual([5, 4, 3, 2, 1, 2, 3, 4, 5]);
+  expect(await layers('.resting-arms')).toEqual(bodies);
+  const overlap = await page.locator('.room-figures').evaluate(root => {
+    const seats = [...root.children];
+    return [[0, 1], [8, 7]].map(([near, far]) => {
+      const a = seats[near].getBoundingClientRect(), b = seats[far].getBoundingClientRect();
+      const x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2;
+      const y = Math.min(a.bottom, b.bottom) - 10;
+      return document.elementsFromPoint(x, y).filter(el => el.matches('.room-figure')).map(el => el.dataset.layer);
+    });
+  });
+  expect(overlap).toEqual([['1', '2'], ['1', '2']]);
+
+  players[3].inHand = false;
+  players[8].folded = true;
+  const winners = [players[0], players[1], players[9]].map(({ id, name }) => ({ id, name, amount: 400, handName: '同花' }));
+  const result = { winners, pots: [{}, {}] };
+  publish(1200, result);
+  await expect(page.locator('.hero-actor')).toHaveAttribute('data-pose', 'win');
+  await expect(page.locator('.room-figure [data-pose="win"]')).toHaveCount(2);
+  await expect(page.locator('[data-guest="perfumer"]')).toHaveAttribute('data-pose', 'idle');
+  await expect(page.locator('[data-guest="neon"]')).toHaveAttribute('data-pose', 'loss');
+  const spill = () => page.locator('.room-figure.winner canvas, .hero-actor').evaluateAll(canvases =>
+    canvases.map(c => c.getContext('2d').getImageData(0, 0, 45, c.height).data.some((v, i) => i % 4 === 3 && v > 0)));
+  await page.clock.setFixedTime(new Date(start + 650));
+  await expect.poll(spill).toEqual([true, true, true]);
+  await page.clock.setFixedTime(new Date(start + 4000));
+  await expect.poll(spill).toEqual([false, false, false]);
+  publish(1300, result);
+  await expect(page.locator('.pot-chips')).toHaveAttribute('data-chips', '1300');
+  await page.clock.setFixedTime(new Date(start + 4700));
+  await expect(page.locator('[data-guest="gto"]')).toHaveAttribute('data-pose', 'win');
+  expect(await spill()).toEqual([false, false, false]);
+  publish(30, null, 2);
+  await expect(page.locator('.hero-actor')).toHaveCount(0);
+  await expect(page.locator('[data-guest="gto"]')).toHaveAttribute('data-pose', 'idle');
+});
+
+test('same-turn updates keep an unfinished raise editable, but the next deal resets it', async ({ page }) => {
+  const { publish } = await fullTable(page, 5);
+  const adjust = page.getByRole('button', { name: '调额' });
+  const amount = page.locator('#raise-number');
+  await adjust.click();
+  await amount.fill('27');
+  publish(1300);
+  await expect(page.locator('.pot-chips')).toHaveAttribute('data-chips', '1300');
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveValue('27');
+  await amount.press('End');
+  await amount.press('5');
+  await expect(page.locator('#raise-range')).toHaveValue('275');
+  publish(30, null, 2);
+  await expect(page.locator('.room-stage')).toHaveAttribute('data-hand', '2');
+  await expect(adjust).toHaveAttribute('aria-expanded', 'false');
+  await expect(amount).toHaveValue('140');
+});
 
 test('new payments fade without replaying on updates; totals survive settlement', async ({ page }) => {
   const { players, publish } = await fullTable(page, 2);
@@ -229,10 +316,11 @@ test('scene picker keeps the same hand, animates each setting and remembers paus
     const table = root.querySelector('.room-table img');
     const backdrop = root.querySelector('.room-background canvas');
     const sprite = root.querySelector('.room-figure.is-pose canvas');
-    return [table.clientWidth / table.naturalWidth, backdrop.clientWidth / backdrop.width, sprite.clientHeight / sprite.height];
+    return [table.clientWidth / table.naturalWidth, backdrop.clientWidth / backdrop.width,
+      sprite.clientHeight / sprite.height, sprite.parentElement.clientHeight];
   });
   expect(grid[1]).toBe(grid[0]);
-  expect(grid[2]).toBeCloseTo(grid[0], 1);
+  expect(grid[2] * CELL.height).toBeCloseTo(grid[3], 0);
   await expect(stage).toHaveAttribute('data-backdrop', 'seattle-rain');
   const scenes = [
     ['seattle-sun', [72, 20, 500, 42], [160, 130, 60, 26]],
@@ -272,6 +360,54 @@ test('scene picker keeps the same hand, animates each setting and remembers paus
   await page.locator('[data-backdrop-choice="seattle-rain"]').click();
   await expect(stage).toHaveAttribute('data-backdrop', 'seattle-rain');
   await expect(stage).toHaveAttribute('data-room-motion', 'playing');
+});
+
+test.describe('touchscreen backdrop loading', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 844, height: 390 } });
+
+  test('switching recovers from a dropped texture and unreliable decode()', async ({ page }) => {
+    await page.addInitScript(() => {
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function () {
+        if (this.src.includes('room-guests.png')) return Promise.reject(new DOMException('Decode interrupted', 'EncodingError'));
+        return decode.call(this);
+      };
+    });
+    await page.route(/\/seattle-sun-pets\.png(\?|$)/, route => route.abort(), { times: 1 });
+    await fullTable(page, 5);
+    const stage = page.locator('.room-stage');
+    const picker = page.getByRole('button', { name: '切换牌桌背景' });
+    const cards = await page.getByTestId('my-cards').textContent();
+    for (const id of ['seattle-sun', 'las-vegas', 'chengdu', 'seattle-rain']) {
+      await picker.tap();
+      await page.locator(`[data-backdrop-choice="${id}"]`).tap();
+      await expect(stage).toHaveAttribute('data-backdrop', id);
+      await expect(stage).toHaveAttribute('data-backdrop-mode', 'animated');
+      await expect(page.locator('#toast')).not.toContainText('场景加载失败');
+      await expect(page.getByTestId('my-cards')).toHaveText(cards);
+    }
+  });
+
+  test('a missing animation layer uses the chosen still and can be retried in the same hand', async ({ page }) => {
+    const guests = /\/room-guests\.png(\?|$)/;
+    await page.route(guests, route => route.abort());
+    const { publish } = await fullTable(page, 5);
+    const stage = page.locator('.room-stage');
+    const picker = page.getByRole('button', { name: '切换牌桌背景' });
+    const venue = page.locator('[data-backdrop-choice="chengdu"]');
+    await picker.tap();
+    await venue.tap();
+    await expect(stage).toHaveAttribute('data-backdrop', 'chengdu');
+    await expect(stage).toHaveAttribute('data-backdrop-mode', 'still');
+    publish(1400);
+    await expect(page.locator('.pot-chips')).toHaveAttribute('data-chips', '1400');
+    await page.unroute(guests);
+    await picker.tap();
+    await expect(venue).toHaveAttribute('aria-pressed', 'true');
+    await venue.tap();
+    await expect(stage).toHaveAttribute('data-backdrop-mode', 'animated');
+    await expect(stage).toHaveAttribute('data-backdrop', 'chengdu');
+  });
 });
 
 test('balances and the pot render independently, even with a live bet and at zero', async ({ page }) => {
@@ -505,14 +641,16 @@ test('only seated opponents are drawn, while the game button remains visible', a
   await expect(stage.locator('.resting-arms')).toHaveCount(4);
   await expect(stage.locator('.room-figures .room-figure')).toHaveCount(4);
   await expect(stage.locator('.dealer-button')).toBeVisible();
-  expect(await stage.locator('.room-figures canvas[data-avatar]').evaluateAll(nodes =>
-    nodes.map(node => node.dataset.guest))).toEqual(['bookseller', 'photographer', 'captain', 'barista']);
+  expect(await stage.locator('.room-figures canvas[data-guest]').evaluateAll(nodes =>
+    nodes.map(node => node.dataset.guest))).toEqual(['barista', 'cuber', 'watchmaker', 'neon']);
   await expect(page.getByTestId('my-cards').locator('.card-rank')).toHaveCount(2);
   await expect(stage.locator('.room-props .card-rank')).toHaveCount(0);
   await page.getByTestId('fill-bots').click();
   await expect(page.getByTestId('player-count')).toHaveText('10/10');
   await expect(stage.locator('.room-dealer')).toHaveCount(0);
-  const facing = await stage.locator('.room-figures canvas[data-avatar]').evaluateAll(nodes =>
+  const actors = stage.locator('.room-figures canvas[data-guest]');
+  expect(await actors.evaluateAll(nodes => nodes.map(node => node.dataset.guest))).toEqual(CHARACTERS.map(p => p.id));
+  const facing = await actors.evaluateAll(nodes =>
     nodes.map(node => Number(node.dataset.mirror)));
   expect(facing).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1]);
   await page.locator('[data-action="toggle-social"]').click();

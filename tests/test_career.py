@@ -1,8 +1,10 @@
 import json
 import unittest
 
+from backend.bots import STYLES
 from backend.career import CareerTable
 from backend.catalog import EVENTS, ROLES, GameError, face, faces
+from backend.game_room import Room
 from backend.poker import distribute_pots
 from backend.table import Player
 
@@ -22,6 +24,31 @@ def advance(t, phase):
 
 
 class CareerTests(unittest.TestCase):
+    def test_bot_names_follow_the_reveal_even_with_a_pre_deal_vote(self):
+        table = CareerTable("feast")
+        table.add_player("host", "Guest", role="reader")
+        room = Room("TEST", table, "host", True, 2000)
+        room.add_bots(9)
+        aliases = {role["characterName"] for role in ROLES.values()}
+        regulars = {name for name, _ in STYLES}
+        room.start_next()
+        table.answer_bots()
+        waiting = table.view_for("host")
+        self.assertTrue(all(not p["role"] for p in waiting["players"] if p["isBot"]))
+        snapshot = json.dumps(waiting, ensure_ascii=False)
+        for name in aliases | regulars:
+            self.assertNotIn(name, snapshot)
+
+        table.answer("host", table.question.key, 0)
+        active = table.view_for("host")
+        bots = [p for p in active["players"] if p["isBot"]]
+        names = {p["name"] for p in bots}
+        self.assertEqual(len(names), len(bots))
+        for bot in bots:
+            self.assertEqual(bot["name"], ROLES[bot["role"]]["characterName"])
+            self.assertNotIn(bot["name"], regulars)
+        self.assertEqual({row["name"] for row in active["career"]["ranking"]}, names | {"Guest"})
+
     def test_charge_or_cast_and_lock_redraws(self):
         t = game("twin", "reader", preview=None)
         t.use_skill("0", {"ultimate": False, "index": 0})
@@ -344,6 +371,23 @@ class CareerTests(unittest.TestCase):
         self.assertEqual(t.result["pot"], 120)
         self.assertEqual(t.view_for("1")["players"][2]["totalBet"], 80)
         self.assertEqual(sum(p.chips for p in t.players), 3000)
+
+    def test_public_auction_slot_does_not_reveal_a_blind_redraw(self):
+        for path in (0, 1):
+            t = game("reader", "dealer", preview="auction")
+            t.player("1").path = path
+            advance(t, "flop")
+            auction = t.question
+            t.answer("0", auction.key, 0)
+            t.answer("1", auction.key, 1)
+            t.answer("1", t.question.key, 0)
+            self.assertEqual(t.view_for("0")["players"][1]["cards"], [auction.cards[0], None])
+            t.use_skill("1", {"ultimate": False, "index": 0})
+            self.assertEqual(t.view_for("0")["players"][1]["cards"], [None, None])
+            if path == 0:
+                chosen = t.question.preview_cards[1]
+                t.answer("1", t.question.key, 1)
+                self.assertEqual(t.view_for("0")["players"][1]["cards"], [chosen, None])
 
     def test_all_in_pauses_for_third_card(self):
         t = game("dealer", "reader")

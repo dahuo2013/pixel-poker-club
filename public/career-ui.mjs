@@ -1,46 +1,37 @@
 import { CAREERS, EVENTS, MATCH_LENGTH, ULTIMATE_COST, SKILL_BUDGET_BB, roleOf, PATHS, EVOLUTIONS, cardInfo } from './model.mjs';
-import { avatarMarkup, escape, formatChips } from './ui.mjs';
+import { actorMarkup, escape, formatChips, miniCards } from './ui.mjs';
 import { handOutcome, isWinningCard } from './client-state.mjs';
-import { CAST, CELL, DURATION, STAGE, hasCareerArt } from './career-art.mjs';
+import { CELL, DURATION, STAGE } from './actor-art.mjs';
+import { CAST, hasCareerArt } from './career-art.mjs';
 
 const groups = ['控牌 · 选好牌', '先机 · 看穿局势', '变局 · 争奖金'];
 const demos = { idle: '待机', basic: '绝活', ultimate: '大招', win: '赢牌', loss: '输牌' };
+const retryArt = '<button class="retry-art" data-action="retry-career-art">重试职业造型</button>';
 const roleColor = role => `--accent:${CAST[role.id].light};--tint:${CAST[role.id].color}`;
-const miniCard = card => miniCardMarkup(card, false);
-function miniCardMarkup(card, winning) {
-  if (card == null) return '<i class="night-card">?</i>';
-  const info = cardInfo(card);
-  return `<i class="night-card ${info.red ? 'red' : ''} ${winning ? 'winning-card' : ''}">${info.label}${info.suit}</i>`;
-}
+const roleLabel = role => `${role.characterName} · ${role.name}`;
 const bigCard = card => {
   const { red, label, suit } = cardInfo(card);
   return `<i aria-hidden="true" class="mirror-card ${red ? 'red' : ''}"><b>${label}</b><span>${suit}</span><b>${label}</b></i>`;
 };
-
-export function careerActor(player, className, mirror = false) {
-  if (!hasCareerArt(player.role)) return '';
-  return `<canvas class="${className}" width="${STAGE.width}" height="${STAGE.height}" aria-hidden="true"
-    data-actor="${escape(player.id)}" data-career="${player.role}" data-mirror="${mirror ? 1 : 0}"></canvas>`;
-}
 
 function roleButton(role, selected) {
   const portrait = hasCareerArt(role.id)
     ? `<canvas data-portrait="${role.id}" width="${CELL.width}" height="${CELL.height}" aria-hidden="true"></canvas>`
     : `<i>${role.icon}</i>`;
   return `<button data-role="${role.id}" aria-pressed="${selected}" style="${roleColor(role)}">
-    <small>◆${role.cost}</small>${portrait}<span>${role.name}</span></button>`;
+    <small>◆${role.cost}<b>${role.characterName}</b></small>${portrait}<span>${role.name}</span></button>`;
 }
 
 function showcase(state, role) {
   const hasArt = hasCareerArt(role.id);
   return `<section class="role-showcase">
-    <div class="role-top"><h2>${role.name}</h2><small>${groups[role.group]}</small>
+    <div class="role-top"><h2>${roleLabel(role)}</h2><small>${groups[role.group]}</small>
       ${hasArt ? `<button data-action="toggle-scene-motion"><i data-motion-icon></i> <span data-motion-label></span></button>` : ''}</div>
     <span class="role-motto">${role.motto}</span>
     <div class="role-stage">${hasArt
       ? `<canvas data-testid="career-preview" data-career="${role.id}" width="${STAGE.width}" height="${STAGE.height}"
-          role="img" aria-label="${role.name} · ${demos[state.careerDemo]}"></canvas>`
-      : avatarMarkup({ ...state.profile.avatar, character: role.portrait }, 'career-portrait', { seated: true })}</div>
+          role="img" aria-label="${roleLabel(role)} · ${demos[state.careerDemo]}"></canvas>`
+      : `<div class="role-loading" role="status"><i>${role.icon}</i>${state.careerArt === 'error' ? retryArt : '正在加载职业造型…'}</div>`}</div>
     ${hasArt ? `<div class="role-demos" role="group" aria-label="动作预览，不消耗灵感">
       ${Object.entries(demos).map(([key, label]) =>
         `<button data-demo="${key}" aria-pressed="${state.careerDemo === key}">${label}</button>`).join('')}</div>` : ''}
@@ -82,38 +73,37 @@ function recentCaster(state) {
   return state.table.players.find(p => p.id === id && p.effect && hasCareerArt(p.role));
 }
 
-export function careerHud(state) {
+export function careerHud(state, me) {
   const table = state.table, c = table.career, q = c.question;
   const role = roleOf(c.role), event = EVENTS[c.event];
   const lobby = !table.handNo && !q;
   const ready = !lobby && !c.complete && c.skills.some(skill => skill.choices.length);
   const last = c.notices.at(-1) !== event?.[0] ? c.notices.at(-1) : '';
-  const me = table.players.find(p => p.id === state.playerId);
   const caster = recentCaster(state);
   const cut = caster && !q ? `<div class="cast-cut" aria-hidden="true" style="${roleColor(roleOf(caster.role))}" hidden>
-    ${careerActor(caster, 'cut-actor')}
+    ${actorMarkup(caster, 'cut-actor')}
     <div><span>${escape(caster.name)} · ${state.casts.get(caster.id).mode === 'ultimate' ? '大招' : '绝活'}</span>
       <b>${escape(caster.effect.text)}</b></div></div>` : '';
   const rules = [c.low && '高低分池', c.fork && '时间分叉', c.flash && '六张公牌', event?.[0]].filter(Boolean);
   const standing = c.complete && !state.viewFinalHand ? `<div class="night-cover"><section class="night-panel night-result">
-    ${handOutcome(table, me) ? careerActor(me, 'last-actor') : ''}
+    ${handOutcome(table, me) ? actorMarkup(me, 'last-actor') : ''}
     <small>RAIN CLUB　/　LAST CALL</small><h2>今晚的牌王 · ${escape(c.ranking[0].name)}</h2>
     ${c.ranking.map((p,i) => `<p>${i+1}　${escape(p.name)} <b>${p.score >= 0 ? '+' : ''}${formatChips(p.score)}</b></p>`).join('')}
     ${table.result ? '<button data-action="toggle-ranking">查看最后一手</button>' : ''}
     <button data-action="leave" class="night-primary">返回酒馆</button></section></div>` : '';
   const vote = q ? `<div class="night-cover"><section class="night-panel night-choice" role="dialog" data-testid="career-question">
-    <header>${caster ? careerActor(caster, 'choice-actor') : ''}<h2>${escape(q.title)}</h2><b><span data-turn-seconds></span>s</b></header><p>${escape(q.description)}</p>
+    <header>${caster ? actorMarkup(caster, 'choice-actor') : ''}<h2>${escape(q.title)}</h2><b><span data-turn-seconds></span>s</b></header><p>${escape(q.description)}</p>
     <div class="choice-cards">${q.cards.map(bigCard).join('')}</div>
-    ${table.phase !== 'showdown' && me.inHand ? `<div class="night-context">我的牌 ${me.cards.map(miniCard).join('')}　桌面 ${table.board.map(miniCard).join('')}${c.second ? ` / ${c.second.map(miniCard).join('')}` : ''}</div>` : ''}
+    ${table.phase !== 'showdown' && me.inHand ? `<div class="night-context">我的牌 ${miniCards(me.cards)}　桌面 ${miniCards(table.board)}${c.second ? ` / ${miniCards(c.second)}` : ''}</div>` : ''}
     <div class="night-actions ${q.previewCards ? 'mirror-pair' : ''}">${q.choices ? q.choices.map((label,i) =>
       `<button data-answer="${i}" data-key="${q.key}">${q.previewCards ? bigCard(q.previewCards[i]) : ''}${escape(label)}</button>`).join('')
       : '等待其他玩家锁定选择…'}</div></section></div>` : '';
   const skills = state.careerOpen && !q && !c.complete ? `<div class="night-cover skill-cover"><section class="night-panel night-skills" role="dialog" aria-label="职业技能" style="${roleColor(role)}">
-    <header><h2>${role.name} · ◆ ${c.energy}/4</h2><small>每手一招 · 隔手冷却 · 不出招回 1</small>
+    <header><h2>${roleLabel(role)} · ◆ ${c.energy}/4</h2><small>每手一招 · 隔手冷却 · 不出招回 1</small>
       <button data-action="career-skill" aria-label="收起招式">×</button></header>
     ${c.path != null ? `<p class="event-copy">${(EVOLUTIONS[c.role] || PATHS)[c.path]}</p>` : ''}
     ${event ? `<p class="event-copy">${event[0]} · ${event[1]}</p>` : ''}
-    <div class="night-context">底牌 ${me.cards.map(miniCard).join('')}　公共牌 ${table.board.map(miniCard).join('')}　事件金 ${formatChips(c.bank)}</div>
+    <div class="night-context">底牌 ${miniCards(me.cards)}　公共牌 ${miniCards(table.board)}　事件金 ${formatChips(c.bank)}</div>
     ${c.prizeLeft != null ? `<p class="role-purse" data-testid="career-purse">专属奖金剩余 ${formatChips(c.prizeLeft)} / ${formatChips(SKILL_BUDGET_BB * table.bigBlind)} · 不足时按余额发放，结算到账</p>` : ''}
     ${c.skills.map((skill,i) => `<article><b>${i ? '大招' : '绝活'} · ${i ? role.ultimate : role.basic}　◆ ${skill.cost}</b>
       <p>${i ? role.detail : role.text}</p><div class="night-actions">
@@ -124,29 +114,30 @@ export function careerHud(state) {
   return `<section class="night-hud" style="${roleColor(role)}">
     ${cut}
     <aside class="career-badge">
-      ${careerActor(me, 'token-actor')}
-      <div><b>${role.name}　◆ ${c.energy}/4</b>
+      ${actorMarkup(me, 'token-actor')}
+      <div><b>${roleLabel(role)}<span class="badge-energy">　◆ ${c.energy}/4</span></b>
       <span>${table.handNo}/${MATCH_LENGTH} 手　骚动 ${'▰'.repeat(c.heat)}${'▱'.repeat(4-c.heat)}</span>
       ${!lobby ? `<span class="role-status">${c.locked ? '本街不能加注' : c.cast ? '本手已出招' : c.recover ? '蓄力中 · 结算 +1' : c.energy === 4 ? '灵感已满' : '本手已结算'}${c.ultimateUsed ? ' · 大招已用' : ''}</span>` : ''}
-      ${c.prizeWon ? `<strong class="role-prize" data-testid="career-prize">本手技能奖 +${formatChips(c.prizeWon)}</strong>` : ''}</div>
+      ${c.prizeWon ? `<strong class="role-prize" data-testid="career-prize">本手技能奖 +${formatChips(c.prizeWon)}</strong>` : ''}
+      ${state.careerArt === 'error' ? retryArt : ''}</div>
     </aside>
     <button class="pixel-button night-token ${ready ? 'ready' : ''}" data-action="${c.complete ? 'toggle-ranking' : lobby ? 'career-select' : 'career-skill'}"
       aria-haspopup="dialog" data-testid="career-skills">
-      <span class="sr-only">${role.name} · </span><b>${c.complete ? '排名' : lobby ? '换职业' : '技能'}</b>
+      <span class="sr-only">${roleLabel(role)} · </span><b>${c.complete ? '排名' : lobby ? '换职业' : '技能'}</b>
       ${!lobby && !c.complete ? `<small>◆${c.energy}/4</small>` : ''}
       ${ready ? '<span class="sr-only">有招可用</span>' : ''}
     </button>
     <aside class="night-feed" aria-live="polite">
       ${rules.length ? `<b>${rules.join(' · ')}</b>` : ''}${last ? `<span>${escape(last)}</span>` : ''}
       ${event && table.phase === 'preflop' ? `<small>${event[1]}</small>` : ''}
-      ${c.notes.length || c.extras.length ? `<em>仅你可见 · ${escape(c.notes.at(-1) || '')} ${c.extras.map(miniCard).join('')}</em>` : ''}
+      ${c.notes.length || c.extras.length ? `<em>仅你可见 · ${escape(c.notes.at(-1) || '')} ${miniCards(c.extras)}</em>` : ''}
         ${table.result ? '' : secondBoard(state)}
     </aside>${skills}${vote}${standing}
   </section>`;
 }
 
 export function secondBoard(state) {
-    const cards = state.table.career?.second;
-    if (!cards) return '';
-    return `<div class="second-line">乙 · ½ ${cards.map(card => miniCardMarkup(card, isWinningCard(state, card, 'second'))).join('')}</div>`;
+  const cards = state.table.career?.second;
+  if (!cards) return '';
+  return `<div class="second-line">乙 · ½ ${miniCards(cards, card => isWinningCard(state, card, 'second'))}</div>`;
 }

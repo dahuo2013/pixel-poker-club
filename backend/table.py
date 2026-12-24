@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 from .catalog import GameError, now_ms, profile
-from .poker import distribute_pots, draw_hint, evaluate_hand, shuffled_deck
+from .poker import distribute_pots, draw_hint, hand_name, hand_score, shuffled_deck
 from .seats import SEAT_ORDER, order_after
 
 STREETS = {3: ("flop", "翻牌"), 4: ("turn", "转牌"), 5: ("river", "河牌")}
@@ -370,7 +370,7 @@ class PokerTable:
             "smallBlind": self.small_blind, "bigBlind": self.big_blind, "startingStack": self.starting_stack,
             "toAct": self.to_act, "turnId": self.turn_id, "result": self.result,
             "legal": self.legal_actions(pid), "log": self.log,
-            "myHandName": evaluate_hand(me.cards + board).name if live and len(board) >= 3 else None,
+            "myHandName": hand_name(hand_score(me.cards + board)) if live and len(board) >= 3 else None,
             "myDrawHint": draw_hint(me.cards, board) if live else "",
             "players": [p.view(pid, reveal) for p in self.players],
         }

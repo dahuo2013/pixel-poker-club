@@ -1,5 +1,6 @@
 // Shared city-light animation: flickering lit windows, water reflections and red beacons,
 // brightened and given an additive pixel glow. Used by both the café entrance and the poker room.
+import { createBuffer, readPixels } from './game-image.mjs';
 
 const LIGHT_FPS = 12;
 
@@ -49,13 +50,6 @@ function haloRing(kind, dx, dy) {
   if (kind === 'b') return ax + ay;
   const ring = Math.max(ax, ay);
   return ring >= 2 && ax === ay ? ring + 1 : ring;
-}
-
-function createBuffer(width, height) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  return canvas;
 }
 
 // Groups warm lit pixels inside open glass into whole-window blobs, mirroring the offline extractor.
@@ -129,11 +123,7 @@ export class CityLightLayer {
     this.sceneWidth = sceneWidth;
     this.region = { x: left, y: top, width, height };
     this.bytes = 0;
-    const reader = createBuffer(width, height);
-    const readerContext = reader.getContext('2d', { willReadFrequently: true });
-    readerContext.drawImage(base, -left, -top);
-    const painted = readerContext.getImageData(0, 0, width, height).data;
-    reader.width = reader.height = 0;
+    const painted = readPixels(base, left, top, width, height);
     this.buffer = createBuffer(width, height);
     this.context = this.buffer.getContext('2d');
     this.image = this.context.createImageData(width, height);

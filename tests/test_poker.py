@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from backend.bots import choose_bot_action
 from backend.catalog import GameError
-from backend.poker import distribute_pots, draw_hint, evaluate_hand, shuffled_deck
+from backend.poker import distribute_pots, draw_hint, evaluate_hand, hand_score, shuffled_deck
 from backend.seats import hand_positions
 from backend.strategy import PREMIUM, equity_vs_ranges
 from backend.table import Player, PokerTable
@@ -41,6 +41,16 @@ class PokerTests(unittest.TestCase):
         ):
             self.assertEqual(draw_hint(cards(hole), cards(board)), hint)
         self.assertEqual(draw_hint([None, None], cards("2h 7h 9c")), "")
+
+    def test_sixth_community_card_can_make_competing_hands(self):
+        for deal, expected in (
+            ("Ac Ad Ah As 3s 5s 7s Ks", (7, 14, 13)),
+            ("Qc Qd Qs Jd Js As 4s 7s", (6, 12, 11)),
+            ("5s 5c 5h 5d As 2s 3s 4s", (8, 5)),
+            ("3h 3d 8d Tc 8s 3s 8h Ts", (6, 8, 10)),
+        ):
+            self.assertEqual(hand_score(cards(deal)), expected)
+            self.assertEqual(evaluate_hand(cards(deal)).score, expected)
 
     def test_main_side_and_odd_split_pots(self):
         players = [Player(str(i), "", {}, i, 0, in_hand=True, folded=i == 3, total_bet=bet, cards=cards(hand))

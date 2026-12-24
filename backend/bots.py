@@ -1,17 +1,20 @@
 from math import floor
-from secrets import choice, randbelow
+from secrets import randbelow
 
-from .poker import draw_hint, evaluate_hand
-from .seats import hand_positions
-from .strategy import BTN, CO, HJ, OPEN, PREMIUM, RERAISE_LATE, UTG, equity_vs_ranges, hand_code
+from .catalog import CATALOG
+from .poker import ROYAL_FLUSH, draw_hint, hand_score
+from .seats import SEAT_ORDER, hand_positions
+from .strategy import BTN, CO, HJ, OPEN, PREMIUM, RERAISE_LATE, UTG, betting_line, equity_vs_ranges, hand_code
 
-STYLES = (("小雨", 1), ("老海", 3), ("玛格丽特", 6), ("阿哲", 2), ("老K", 7),
-          ("林夏", 4), ("奥蒂斯", 5), ("普丽娅", 8), ("老海的徒弟", 3))
+# Fill in physical seat order so a full practice table reads A1–A9 clockwise.
+STYLES = tuple((CATALOG["CHARACTERS"][seat - 1]["name"], seat) for seat in SEAT_ORDER if seat)
 
 
 def bot_profile(players, index):
-    used = {p.name for p in players}
-    name, character = next((item for item in STYLES if item[0] not in used), STYLES[index % len(STYLES)])
+    used = {p.avatar["character"] for p in players if p.is_bot}
+    name, character = next((item for item in STYLES if item[1] not in used), STYLES[index % len(STYLES)])
+    if any(p.name == name for p in players):
+        name += " · AI"
     return {"name": name, "avatar": {"character": character}}
 
 
@@ -48,7 +51,7 @@ def basic_bot_action(table):
     if len(board) < 3:
         strength = 0.74 if high == low else (high + low) / 42 + (0.1 if suited else 0)
     else:
-        category = evaluate_hand(player.cards + board).score[0]
+        category = hand_score(player.cards + board)[0]
         strength = min(0.96, 0.2 + category * 0.18 + high / 150)
     roll = randbelow(100) / 100
     price = legal["callAmount"] / max(1, table.pot + legal["callAmount"])
@@ -64,10 +67,9 @@ def _preflop(table, player, positions, price, hard):
     pos = positions[player.id]
     code = hand_code(player.cards)
     bb, target = table.big_blind, table.current_bet
-    raises = [i for i, (_, _, a, _) in enumerate(table.hand_actions) if a == "raise"]
-    last = raises[-1] if raises else -1
-    callers = sum(a == "call" for _, _, a, _ in table.hand_actions[last + 1:])
-    if not raises:
+    line = betting_line(table.hand_actions, "preflop", positions)
+    callers = line["callers"]
+    if not line["raises"]:
         opening = OPEN.get(pos, UTG)
         if callers:
             isolate = UTG
@@ -84,9 +86,9 @@ def _preflop(table, player, positions, price, hard):
             return "raise", round(bb * (3 if pos == "SB" else 2.5))
         return "fold", None
 
-    raiser = positions[table.hand_actions[last][1]]
+    raiser = line["raiser"]
     late = raiser in ("CO", "BTN", "SB")
-    if len(raises) >= 2 or target >= 8 * bb:
+    if line["raises"] >= 2 or target >= 8 * bb:
         if code in PREMIUM:
             if hard and target >= 24 * bb and code not in {"AA", "KK"}:
                 return "call", None
@@ -118,11 +120,11 @@ def _preflop(table, player, positions, price, hard):
 
 def _medium_postflop(table, player, opponents, price):
     board = table.visible_board
-    score = evaluate_hand(player.cards + board).score
+    score = hand_score(player.cards + board)
     draw = draw_hint(player.cards, board)
     pair = score[0] == 1 and any(c % 13 + 2 == score[1] for c in player.cards)
     top = pair and score[1] >= max(c % 13 + 2 for c in board)
-    strong = score[0] >= 2 and (len(board) < 5 or score > evaluate_hand(board).score)
+    strong = score[0] >= 2 and (len(board) < 5 or score > hand_score(board))
     roll = randbelow(100)
     if price:
         if strong and roll < 35:
@@ -177,7 +179,7 @@ def _hard_postflop(table, player, opponents, positions, price):
 
     if equity >= 0.6 or (last and not multi and equity > 0.56):
         return "raise", 0.9 if equity > 0.78 else 0.55
-    if multi and equity >= 0.48 and evaluate_hand(player.cards + board).score[0] >= 2:
+    if multi and equity >= 0.48 and hand_score(player.cards + board)[0] >= 2:
         return "raise", 0.5
     if not multi and not opponents[0].all_in:
         if draw and equity > 0.22 and roll < (48 if last else 24):
@@ -204,7 +206,7 @@ def choose_bot_action(table, level="medium"):
     if table.phase == "preflop":
         action, target = _preflop(table, player, positions, price, level == "hard")
     else:
-        if len(table.board) == 5 and evaluate_hand(table.board).score == (8, 14):
+        if len(table.board) == 5 and hand_score(table.board) == ROYAL_FLUSH:
             return ("call" if cost else "check"), None
         if level == "hard":
             action, fraction = _hard_postflop(table, player, opponents, positions, price)

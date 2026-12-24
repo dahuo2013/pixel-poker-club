@@ -45,7 +45,7 @@ export function seatLayout(index, opponents) {
   const figure = at([x, rail + height * 0.2]);
   return {
     side: middle ? 'far' : mirror ? 'right' : 'left', mirror, height, rail,
-    scale: height / 135, near: !middle && slot === 0,
+    scale: height / 135, layer: rank + 1,
     figure, label: at([x, top - 40]),
     head: at([x, top - 79]), cards: at(cards), bet: figure, dealer: at(dealer),
   };

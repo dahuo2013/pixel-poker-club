@@ -89,7 +89,8 @@ def choose_turn(table, players):
     cards = [table.board.pop(), table.deck.pop(), table.deck.pop()]
 
     def wheel(answers):
-        votes = [list(answers.values()).count(i) for i in range(3)]
+        counts = Counter(answers.values())
+        votes = [counts[i] for i in range(3)]
         card = choice([c for c, count in zip(cards, votes) if count == min(votes)])
         table.board.append(card)
         table.announce(f"轮盘 {' / '.join(map(str, votes))} 票 · {face(card)} 当选")
@@ -122,7 +123,7 @@ def auction(table, players):
             slot = answer[p.id]
             table.announce(f"{p.name} 明弃 {face(p.cards[slot])} · 换入 {face(card)}")
             p.cards[slot] = card
-            p.exposed.add(slot)
+            p.shown_cards.add(card)
 
         table.ask("拍卖成交", f"选择一张公开弃掉，换入 {face(card)}", [p], pair_choices, replace, cards=[card])
 

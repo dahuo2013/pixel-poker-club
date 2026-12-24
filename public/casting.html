@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111921">
+    <title>普通桌常客试选 · 像素牌友会</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
+    <link rel="stylesheet" href="/casting.css?v=31">
+    <script type="module" src="/casting.mjs?v=31"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>♠ PIXEL POKER CLUB</small>
+        <h1>普通桌 · 九位常客</h1>
+      </div>
+      <div class="links">
+        <a href="/assets/characters/regulars/lineup.png?v=30" target="_blank" rel="noopener">36 款对照图 ↗</a>
+        <a href="/archive/casting-v29.html">八人旧稿 ↗</a>
+        <a href="/archive/casting-v28.html">职业皮肤存档 ↗</a>
+      </div>
+    </header>
+    <p id="status" role="status">正在布置牌桌…</p>
+    <main hidden>
+      <nav id="sets" aria-label="整套预览"></nav>
+      <div class="toolbar">
+        <p>A 雨夜常客已上桌。<span>点头像混搭，试选不改存档。</span></p>
+        <button id="replay" aria-haspopup="dialog">九人赢输动作</button>
+      </div>
+      <section id="regulars" aria-label="常客造型"></section>
+      <footer>
+        <output id="picks" aria-label="当前搭配"></output>
+        <div>
+          <button id="table" aria-haspopup="dialog">同桌预览</button>
+          <button id="copy">复制搭配</button>
+        </div>
+      </footer>
+    </main>
+    <dialog aria-labelledby="heading">
+      <header><h2 id="heading"></h2><button id="close" aria-label="关闭预览">×</button></header>
+      <p id="bio" hidden></p>
+      <div id="variants" hidden></div>
+      <section id="reactions" hidden>
+        <div role="group" aria-label="雨夜动作试演">
+          <button data-pose="idle">待机</button>
+          <button data-pose="win">赢牌</button>
+          <button data-pose="loss">输牌</button>
+        </div>
+        <div id="actors" aria-live="polite"></div>
+      </section>
+      <section id="lineup" hidden>
+        <div id="winners" hidden>
+          <p>点选赢家，试演雨夜常客同桌结算</p>
+          <div role="group" aria-label="选择赢家"></div>
+        </div>
+        <canvas id="felt" width="1280" height="460"></canvas>
+      </section>
+    </dialog>
+  </body>
+</html>

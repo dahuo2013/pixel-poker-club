@@ -1,42 +1,53 @@
 import { COLORS } from './model.mjs';
-import { BACKDROPS, loadBackdrop } from './room-backdrops.mjs';
+import { createBuffer, loadGameImage } from './game-image.mjs';
+import { BACKDROPS, backdropPreview, loadBackdrop } from './room-backdrops.mjs';
 import { CHARACTER_PIXEL, ROOM_HEIGHT, TABLE } from './room-layout.mjs';
 
 // Keep decoded assets across websocket renders. The table's alpha is the only occlusion mask.
 export class RoomScene {
   constructor(scene, initial) {
     this.scene = scene;
-    this.background = document.createElement('canvas');
-    this.background.width = TABLE.width / CHARACTER_PIXEL;
-    this.background.height = ROOM_HEIGHT * 0.75 / CHARACTER_PIXEL;
+    this.background = createBuffer(TABLE.width / CHARACTER_PIXEL, ROOM_HEIGHT * .75 / CHARACTER_PIXEL);
     this.ctx = this.background.getContext('2d', { alpha: false });
     this.draw = time => this.paint?.(this.ctx, time);
+    this.selection = 0;
     this.setBackdrop(initial);
   }
 
-  async setBackdrop(id) {
+  async setBackdrop(id, preview) {
     const choice = BACKDROPS.find(item => item.id === id) || BACKDROPS[0];
-    this.requested = choice;
-    if (choice === this.selected) return true;
+    const request = ++this.selection;
+    if (choice === this.selected && this.paint) return true;
     try {
       const paint = await loadBackdrop(choice.id);
-      if (this.requested !== choice) return false;
+      if (request !== this.selection) return;
       delete this.background.dataset.ferryX;
       paint(this.ctx, this.scene.elapsed);
       this.paint = paint;
-      this.selected = choice;
-      this.sync();
-      return true;
     } catch (error) {
-      if (this.requested !== choice) return false;
-      console.error('Room background failed to load:', error);
-      if (!this.selected && choice !== BACKDROPS[0]) return this.setBackdrop(BACKDROPS[0].id);
-      if (!this.selected) {
-        this.backgroundFailed = true;
+      if (request !== this.selection) return;
+      console.warn('Using a still backdrop:', error);
+      // A missing pet, mask or guest should not prevent the player changing rooms visually.
+      try {
+        const still = preview?.complete && preview.naturalWidth ? preview : await loadGameImage(backdropPreview(choice.id));
+        if (request !== this.selection) return;
+        delete this.background.dataset.ferryX;
+        this.ctx.imageSmoothingEnabled = false;
+        this.ctx.drawImage(still, 0, 0, this.background.width, this.background.height);
+        this.paint = null;
+      } catch (previewError) {
+        if (request !== this.selection) return;
+        console.error('Room background failed to load:', previewError);
+        if (!this.selected && choice !== BACKDROPS[0]) return this.setBackdrop(BACKDROPS[0].id);
+        this.backgroundFailed = !this.selected;
         this.sync();
+        return false;
       }
-      return false;
     }
+    this.selected = choice;
+    this.backgroundFailed = false;
+    this.sync();
+    return true;
   }
 
   loadTable() {
@@ -45,9 +56,10 @@ export class RoomScene {
     table.draggable = false;
     table.src = '/assets/room/low-table.png';
     this.status = 'loading';
-    table.decode().then(() => {
+    loadGameImage(table, TABLE.width / CHARACTER_PIXEL, ROOM_HEIGHT / CHARACTER_PIXEL).then(() => {
       if (this.table !== table) return;
       this.status = 'ready';
+      if (this.host) this.host.querySelector('.arm-layer').style.maskImage = `url("${table.src}")`;
       this.sync();
     }).catch(error => {
       if (this.table !== table) return;
@@ -81,8 +93,9 @@ export class RoomScene {
     if (!this.host) return;
     this.host.dataset.roomStatus = this.status !== 'ready' ? this.status
       : this.selected ? 'ready' : this.backgroundFailed ? 'error' : 'loading';
-    if (this.selected && this.host.dataset.backdrop !== this.selected.id) {
+    if (this.selected) {
       this.host.dataset.backdrop = this.selected.id;
+      this.host.dataset.backdropMode = this.paint ? 'animated' : 'still';
       const control = this.host.closest('.room-view').querySelector('[data-action="backdrops"]');
       control.title = `切换背景 · ${this.selected.name}`;
       control.querySelector('span').textContent = this.selected.name;
@@ -114,44 +127,22 @@ function customHands(ctx, avatar, side) {
   ctx.restore();
 }
 
-// Upper contours of sleeves and knuckles in unmirrored sprite percentages.
-const sleeves = {
-  bookseller: [[0,58],[20,68],[40,80],[56,76],[68,65],[78,51],[100,43]],
-  photographer: [[0,58],[24,61],[40,70],[45,86],[58,86],[68,66],[78,50],[100,42]],
-  captain: [[0,59],[18,68],[40,86],[55,84],[65,79],[73,66],[80,44],[100,43]],
-  barista: [[0,57],[22,66],[40,83],[59,76],[65,53],[71,43],[100,43]],
-  nurse: [[0,50],[35,74],[54,88],[63,77],[73,53],[100,42]],
-  musician: [[0,58],[18,74],[41,82],[61,75],[74,60],[100,43]],
-  cardplayer: [[0,62],[20,64],[36,71],[39,98],[63,98],[65,65],[81,47],[100,43]],
-  student: [[0,53],[33,65],[42,88],[59,78],[74,62],[100,44]],
-};
-
 export function placeForearms(root) {
   const layer = root.querySelector('.arm-layer');
   if (!layer) return;
   for (const figure of root.querySelectorAll('.room-figure')) {
     const source = figure.querySelector('canvas');
-    const arms = document.createElement('canvas');
+    const arms = createBuffer(source.width, source.height);
     arms.className = 'resting-arms';
     arms.dataset.seat = figure.dataset.seat;
+    arms.dataset.layer = figure.dataset.layer;
+    arms.dataset.mirror = source.dataset.mirror || '0';
     arms.style.cssText = figure.style.cssText;
-    arms.width = source.width;
-    arms.height = source.height;
-    const ctx = arms.getContext('2d');
-    if (figure.classList.contains('is-custom')) {
-      customHands(ctx, JSON.parse(decodeURIComponent(source.dataset.avatar)), figure.dataset.side);
+    // Animated actors paint their own forearms on the same frame as the body.
+    if (!source.hasAttribute('data-actor')) {
+      shadeSeatedFigure(source, figure.dataset.side);
+      customHands(arms.getContext('2d'), JSON.parse(decodeURIComponent(source.dataset.avatar)), figure.dataset.side);
       shadeSeatedFigure(arms, figure.dataset.side);
-    } else if (!source.hasAttribute('data-actor')) {
-      // Career forearms are composited with each pose by paintCareerFrame.
-      const mirror = source.dataset.mirror === '1';
-      const edge = sleeves[source.dataset.guest];
-      ctx.beginPath();
-      for (const [x, y] of [...edge, [100,100], [edge[0][0],100]]) {
-        ctx.lineTo(Math.round((mirror ? 100 - x : x) * arms.width / 100), Math.round(y * arms.height / 100));
-      }
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(source, 0, 0);
     }
     arms.classList.toggle('folded', figure.classList.contains('folded'));
     arms.classList.toggle('departed', figure.classList.contains('departed'));

@@ -1,9 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import { existsSync } from 'node:fs';
+import { launchOptions } from './tools/browser.mjs';
 
-const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const executablePath = existsSync(edge) ? edge : existsSync(chrome) ? chrome : undefined;
 const venv = process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python';
 
 export default defineConfig({
@@ -17,7 +15,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4319',
     viewport: { width: 1440, height: 1000 },
     headless: true,
-    launchOptions: executablePath ? { executablePath } : {},
+    launchOptions,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },

@@ -1,4 +1,8 @@
-// careers.png: columns are stable role IDs, rows are seated, casting, celebrating and defeated.
+import { pixelRect as box } from './game-image.mjs';
+import { roleOf } from './model.mjs';
+import { CELL, STAGE, beginFrame, coin, line, loadActorAtlas, paintActor, ring, sprite as drawCell, star } from './actor-art.mjs';
+
+// Both atlases use the same role columns and seated, casting, celebrating and defeated rows.
 // The 288×176 stage leaves space for effects around a 152×128 sprite anchored at the rail.
 export const CAST = {
   mirror:  { column: 0, color: '#ca7aff', light: '#ffe1ff' },
@@ -13,68 +17,22 @@ export const CAST = {
   storm:   { column: 9, color: '#298dff', light: '#86ffff' },
 };
 
-export const CELL = { width: 152, height: 128 };
-export const STAGE = { width: 288, height: 176 };
-export const DURATION = { basic: 1550, ultimate: 2350, win: 2450, loss: 1700 };
 const rows = { idle: 0, basic: 1, ultimate: 1, win: 2, loss: 3 };
 const { floor, round, sin, cos, PI } = Math;
 const circle = 2 * PI;
 const mid = STAGE.width / 2;
 const ink = '#190f27';
+const columns = Object.keys(CAST).length;
 let atlas;
 
 export async function loadCareerArt() {
-  const image = new Image();
-  image.src = '/assets/characters/careers.png';
-  await image.decode();
-  if (image.naturalWidth !== CELL.width * Object.keys(CAST).length || image.naturalHeight !== CELL.height * 4) {
-    throw new Error('Unexpected career sprite dimensions');
-  }
-  atlas = image;
+  atlas = await loadActorAtlas('careers', 27, columns, 4);
 }
 
 export const hasCareerArt = id => Boolean(atlas && CAST[id]);
 
 function sprite(ctx, column, row, x, baseline, height) {
-  const width = round(height * CELL.width / CELL.height);
-  ctx.drawImage(atlas, column * CELL.width, row * CELL.height, CELL.width, CELL.height,
-    round(x - width / 2), round(baseline - height), width, round(height));
-}
-
-function box(ctx, color, x, y, w, h) {
-  ctx.fillStyle = color;
-  ctx.fillRect(round(x), round(y), w, h);
-}
-
-function line(ctx, color, x, y, x2, y2, size = 1) {
-  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x2 - x), Math.abs(y2 - y)) / 2));
-  for (let i = 0; i <= steps; i++) {
-    box(ctx, color, x + (x2 - x) * i / steps, y + (y2 - y) * i / steps, size, size);
-  }
-}
-
-function star(ctx, color, x, y, r) {
-  box(ctx, color, x - r, y, r * 2 + 1, 2);
-  box(ctx, color, x, y - r, 2, r * 2 + 1);
-  box(ctx, '#fff9db', x - 1, y - 1, 4, 4);
-}
-
-function ring(ctx, color, x, y, radius, ratio = 1, size = 2) {
-  for (let i = 0; i < 160; i++) {
-    const angle = i * circle / 160;
-    box(ctx, color, x + cos(angle) * radius, y + sin(angle) * radius * ratio, size, size);
-  }
-}
-
-function coin(ctx, x, y, angle) {
-  const r = 1 + round(5 * Math.abs(cos(angle)));
-  for (let dy = -6; dy <= 6; dy++) {
-    const w = round(r * Math.sqrt(1 - dy * dy / 43));
-    box(ctx, '#9d460f', x - w, y + dy, 2 * w + 3, 2);
-    box(ctx, dy < -3 ? '#fff59a' : '#ffbe27', x - w, y + dy, 2 * w + 1, 1);
-  }
-  box(ctx, '#fffbc0', x - r, y - 3, 2, 6);
-  if (r > 2) box(ctx, '#be5d14', x, y - 3, 2, 7);
+  drawCell(ctx, atlas, columns, 4, column, row, x, baseline, height);
 }
 
 // All decorative cards are backs. No hand, skill target or private choice enters the painter.
@@ -242,42 +200,7 @@ function signature(ctx, id, art, t, power) {
   }
 }
 
-function celebrate(ctx, t) {
-  for (let i = 0; i < 16; i++) {
-    const phase = (t * 1.6 + i * 0.627) % 1;
-    coin(ctx, mid + (i % 2 ? 1 : -1) * (22 + 114 * phase), 166 - sin(PI * phase) * (115 + i % 4 * 10), phase * 12);
-  }
-  const y = 12 + round(3 * sin(t * circle * 2));
-  for (let i = -18; i <= 18; i++) {
-    const top = round(Math.min(12, Math.min(Math.abs(i), 18 - Math.abs(i)) * 1.3));
-    box(ctx, '#ffcd34', mid + i, y + top, 1, 17 - top);
-    box(ctx, '#fff5ab', mid + i, y + top, 1, 2);
-  }
-  box(ctx, '#ff9c18', mid - 19, y + 17, 39, 4);
-  box(ctx, '#fc395a', mid - 2, y + 11, 5, 6);
-  for (const dx of [-18, 0, 18]) star(ctx, '#ffeb78', mid + dx, y, 4);
-}
-
-function defeat(ctx, t) {
-  for (let i = 0; i < 32; i++) {
-    const x = 30 + i * 97 % 225, y = (t * 220 + i * 57) % 177;
-    box(ctx, i % 3 ? '#9a99ed88' : '#b7ddffbb', x, y, 2, 10 + i % 25);
-  }
-  const split = Math.max(0, Math.min(1, (t - 0.12) * 3));
-  const crack = [0, 0, 1, 0, -1, 0, 1, 0, -1, 0, 0];
-  for (let row = 0; row < crack.length; row++) {
-    const edge = Math.min(6, row + 4, 11 - row);
-    for (let col = -edge; col < edge; col++) {
-      if (row === 0 && (col === -1 || col === 0)) continue;
-      const side = col < crack[row] ? -1 : 1;
-      const x = mid + col * 3 + side * round(split * 5);
-      const y = 7 + row * 3 + round(t * 7 + side * split * 3);
-      box(ctx, row === 2 && (col === -4 || col === -3) ? '#fff4f4' : row < 6 ? '#ff7096' : '#d73669', x, y, 3, 3);
-    }
-  }
-}
-
-// Seat effects share a crowded rail. Feather the background before drawing the opaque actor.
+// Keep skill previews narrow on the rail; celebration effects use the full seat layer.
 function fadeEdges(ctx) {
   const mask = ctx.createLinearGradient(0, 0, STAGE.width, 0);
   mask.addColorStop(0.19, '#0000');
@@ -291,69 +214,54 @@ function fadeEdges(ctx) {
   ctx.restore();
 }
 
-// `t` is normalized progress. At 1, outcomes hold their expression with no remaining particles.
 export function paintCareerFrame(canvas, id, mode, t, arms = null) {
   const art = CAST[id];
-  if (!art || !atlas) return;
-  const ctx = canvas.getContext('2d');
+  if (!art) return;
   const { width, height } = STAGE;
-  const mirror = canvas.dataset.mirror === '1';
-  ctx.setTransform((mirror ? -1 : 1) * canvas.width / width, 0, 0, canvas.height / height, mirror ? canvas.width : 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, width, height);
-  const win = mode === 'win', loss = mode === 'loss', power = mode === 'ultimate';
-  const casting = mode === 'basic' || power;
-  const active = mode !== 'idle' && t < 1;
-  const light = win ? '#fff19e' : art.light;
-  const color = win ? '#ffa82b' : art.color;
+  if (!atlas) {
+    // Keep the revealed role recognizable during a slow download, never substitute a café guest.
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = art.light;
+    ctx.textAlign = 'center';
+    ctx.font = '72px "Fusion Pixel", sans-serif';
+    ctx.fillText(roleOf(id).icon, mid, height - 38);
+    return;
+  }
+  const power = mode === 'ultimate';
+  if (mode !== 'basic' && !power) {
+    return paintActor(canvas, mode, t, arms, (ctx, x, y, h) => sprite(ctx, art.column, rows[mode], x, y, h), art);
+  }
+  const ctx = beginFrame(canvas);
+  const { light, color } = art;
   const strength = Math.min(1, t * 10, (1 - t) * 5);
-  if (active) {
-    ctx.globalAlpha = strength;
-    if (loss) {
-      defeat(ctx, t);
-    } else {
-      burst(ctx, color, light, t, power || win);
-      if (win) celebrate(ctx, t);
-      else signature(ctx, id, art, t, power);
-    }
-    ctx.globalAlpha = 1;
-    if (arms) fadeEdges(ctx);
+  ctx.globalAlpha = strength;
+  burst(ctx, color, light, t, power);
+  signature(ctx, id, art, t, power);
+  ctx.globalAlpha = 1;
+  if (arms) {
+    beginFrame(arms);
+    fadeEdges(ctx);
   }
   const recoil = sin(PI * Math.min(1, t * 3));
   const shake = power || id === 'boxer' ? 7 : 3;
-  const x = mid + (active ? round(sin(t * 68) * recoil * shake) : 0);
-  const windup = casting && t < 0.07;
-  let scale = 1;
-  if (loss) scale -= recoil * 0.12;
-  if (win) scale += 0.09 * Math.abs(sin(PI * t * 3));
-  if (windup) scale -= 0.12 * sin(PI * t / 0.07);
-  else if (casting) scale += (power ? 0.29 : 0.16) * recoil + 0.04 * strength * sin(t * circle * 3);
-  const row = windup ? 0 : rows[mode];
-  sprite(ctx, art.column, row, x, height, CELL.height * scale);
-  if (active && !loss) {
-    ctx.globalAlpha = strength;
-    for (let i = 0; i < (power || win ? 24 : 12); i++) {
-      const a = i * 2.4 + t * 1.8, r = 49 + ((i * 29 + t * 106) % (arms ? 36 : 82));
-      star(ctx, i % 2 ? light : color, mid + cos(a) * r, 112 + sin(a) * r * 0.86, 1 + i % 4);
-    }
-    ctx.globalAlpha = 1;
+  const x = mid + round(sin(t * 68) * recoil * shake);
+  const windup = t < .07;
+  const scale = windup ? 1 - .12 * sin(PI * t / .07)
+    : 1 + (power ? .29 : .16) * recoil + .04 * strength * sin(t * circle * 3);
+  sprite(ctx, art.column, windup ? 0 : rows[mode], x, height, CELL.height * scale);
+  ctx.globalAlpha = strength;
+  for (let i = 0; i < (power ? 24 : 12); i++) {
+    const a = i * 2.4 + t * 1.8, r = 49 + ((i * 29 + t * 106) % (arms ? 36 : 82));
+    star(ctx, i % 2 ? light : color, mid + cos(a) * r, 112 + sin(a) * r * 0.86, 1 + i % 4);
   }
-  if (arms) {
-    const front = arms.getContext('2d');
-    front.clearRect(0, 0, arms.width, arms.height);
-    front.imageSmoothingEnabled = false;
-    if (mode === 'idle' || loss) {
-      // Only the resting elbows cross the rail. A raised arm stays behind the felt.
-      const top = floor(canvas.height * 0.74);
-      front.drawImage(canvas, 0, top, canvas.width, canvas.height - top,
-        0, top, arms.width, arms.height - top);
-    }
-  }
+  ctx.globalAlpha = 1;
 }
 
 export function paintPortrait(canvas, id, pose = 'idle') {
   if (!hasCareerArt(id)) return;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = false;
   sprite(ctx, CAST[id].column, rows[pose], canvas.width / 2, canvas.height, canvas.height);
 }

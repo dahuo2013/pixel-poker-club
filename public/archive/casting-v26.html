@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#181421">
+    <title>炼金师与逆命师 · 像素牌友会</title>
+    <link rel="icon" type="image/svg+xml" href="../icon.svg">
+    <link rel="stylesheet" href="casting-v26.css">
+    <script defer src="casting-v26.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div><small>♠ PIXEL POKER CLUB</small><h1>职业造型试选</h1></div>
+      <p>每个职业选一款，再点一次放大。<br>仅作预览，不会替换游戏造型。</p>
+    </header>
+    <main>
+      <section id="lineup" aria-label="炼金师与逆命师的原版和各八款新造型">
+        <p role="status">正在布置牌桌…</p>
+      </section>
+      <aside hidden>
+        <button class="spotlight" aria-haspopup="dialog" aria-label="放大查看当前造型">
+          <span class="caption" aria-live="polite"><span id="identity"></span><strong id="name"></strong></span>
+          <canvas id="portrait" width="456" height="384"></canvas>
+        </button>
+        <section class="table">
+          <h2>同桌预览 <small>千术师 · 炼金师 · 逆命师 · 绯蝶</small></h2>
+          <canvas id="felt" width="1280" height="540" aria-label="两款试选角色与现役千术师、读心师在西雅图雨夜咖啡馆落座"></canvas>
+        </section>
+        <div class="decisions">
+          <output id="picks" aria-label="当前搭配"></output>
+          <button id="copy">复制搭配</button>
+        </div>
+      </aside>
+    </main>
+    <dialog aria-label="造型大图">
+      <button aria-label="关闭大图">×</button>
+      <canvas width="456" height="384"></canvas>
+    </dialog>
+  </body>
+</html>

@@ -212,7 +212,7 @@ function teaGuests(ctx, atlas, time) {
 }
 
 export async function venueBackdrop(id) {
-  const [base, sprites] = await Promise.all([texture(id), texture('room-guests')]);
+  const [base, sprites] = await Promise.all([texture(id), texture('room-guests', 448, 1344)]);
   return (ctx, seconds) => {
     const time = floor(seconds * 15) / 15;
     ctx.imageSmoothingEnabled = false;

@@ -21,6 +21,24 @@ test('classic AI defaults to medium and keeps the chosen level for practice and 
   await expect(page.getByTestId('bot-level')).toHaveText('AI 简单');
 });
 
+test('the hooded ninth starter survives a profile save and reload with the compact atlas', async ({ page }) => {
+  await page.route(/\/regulars\/reactions\.png/, route => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#connection')).toHaveClass(/online/);
+  await page.getByTestId('wardrobe').click();
+  await expect(page.getByRole('button', { name: '角色：小雨' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '角色：GTO' }).click();
+  await page.getByTestId('save-avatar').click();
+  await page.reload();
+  await expect(page.locator('#connection')).toHaveClass(/online/);
+  await page.getByTestId('wardrobe').click();
+  await expect(page.getByRole('button', { name: '角色：GTO' })).toHaveAttribute('aria-pressed', 'true');
+  const hood = await page.locator('.editor-face').evaluate(c =>
+    [...c.getContext('2d').getImageData(c.width / 2, c.height * .64, 1, 1).data]);
+  expect(hood[3]).toBe(255);
+  expect(Math.max(...hood.slice(0, 3))).toBeLessThan(25);
+});
+
 test('customizes an avatar and plays a real bot hand at a ten-seat table', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -30,7 +48,7 @@ test('customizes an avatar and plays a real bot hand at a ten-seat table', async
   await page.screenshot({ path: testInfo.outputPath('01-home.png'), fullPage: true });
   await page.getByTestId('wardrobe').click();
   await page.locator('#player-name').fill('像素测试员');
-  await expect(page.locator('.role-card')).toHaveCount(9);
+  await expect(page.locator('.role-card')).toHaveCount(10);
   await page.locator('[data-tab="face"]').click();
   await page.locator('[data-option="eyes"][data-value="3"]').click();
   await page.locator('[data-tab="hair"]').click();

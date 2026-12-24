@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111921">
+    <title>八位常客存档 · 像素牌友会</title>
+    <link rel="icon" type="image/svg+xml" href="../icon.svg">
+    <link rel="stylesheet" href="casting-v29.css">
+    <script defer src="casting-v29.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>♠ PIXEL POKER CLUB　/　存档 29</small>
+        <h1>普通桌 · 八位常客</h1>
+      </div>
+      <div class="links">
+        <a href="v29/lineup.png" target="_blank" rel="noopener">32 款对照图 ↗</a>
+        <a href="casting-v28.html">职业皮肤存档 ↗</a>
+      </div>
+    </header>
+    <p id="status" role="status">正在布置牌桌…</p>
+    <main hidden>
+      <nav id="sets" aria-label="整套预览"></nav>
+      <p class="hint">点头像对比当时的原版和四套候选，可混搭。仅供试选，不影响实战。</p>
+      <section id="regulars" aria-label="常客造型"></section>
+      <footer>
+        <output id="picks" aria-label="当前搭配"></output>
+        <div>
+          <button id="table">同桌预览</button>
+          <button id="copy">复制搭配</button>
+        </div>
+      </footer>
+    </main>
+    <dialog aria-labelledby="heading">
+      <header><h2 id="heading"></h2><button id="close" aria-label="关闭预览">×</button></header>
+      <div id="variants"></div>
+      <canvas id="felt" width="1280" height="460" hidden></canvas>
+    </dialog>
+  </body>
+</html>
